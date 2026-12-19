@@ -78,16 +78,24 @@ struct PatchPrimingView: View {
                     .padding(.horizontal)
             }
 
-            Button(action: { viewModel.startPrime() }) {
-                if viewModel.isPriming {
-                    ActivityIndicator()
-                } else {
-                    Text("Start priming", comment: "label for prime start action")
+            if viewModel.status.showsDeactivate {
+                Button(action: { viewModel.deactivatePatch() }) {
+                    Text("Deactivate patch", comment: "label for deactivating a patch that failed during priming")
                 }
+                .buttonStyle(ActionButtonStyle(.destructive))
+                .padding([.bottom, .horizontal])
+            } else {
+                Button(action: { viewModel.startPrime() }) {
+                    if viewModel.isPriming {
+                        ActivityIndicator()
+                    } else {
+                        Text("Start priming", comment: "label for prime start action")
+                    }
+                }
+                .disabled(!viewModel.canStartPriming)
+                .buttonStyle(ActionButtonStyle())
+                .padding([.bottom, .horizontal])
             }
-            .disabled(!viewModel.canStartPriming)
-            .buttonStyle(ActionButtonStyle())
-            .padding([.bottom, .horizontal])
         }
         .onAppear { viewModel.connect() }
         .listStyle(InsetGroupedListStyle())

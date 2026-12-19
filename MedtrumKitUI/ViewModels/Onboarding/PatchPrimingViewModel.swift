@@ -7,6 +7,7 @@ enum PatchPrimingStatus: Equatable {
     case readyToPrime
     case priming
     case failed(message: String)
+    case primingFailed(message: String)
 
     var title: String {
         switch self {
@@ -22,19 +23,33 @@ enum PatchPrimingStatus: Equatable {
             return String(localized: "Priming...", comment: "Priming status while priming runs")
         case .failed:
             return String(localized: "Priming could not be started", comment: "Priming status after a failure")
+        case .primingFailed:
+            return String(localized: "Priming failed", comment: "Priming status when the patch failed during priming")
         }
     }
 
     var detail: String? {
-        guard case let .failed(message) = self else {
+        switch self {
+        case let .failed(message),
+             let .primingFailed(message):
+            return message
+        default:
             return nil
         }
-
-        return message
     }
 
     var isFailure: Bool {
-        if case .failed = self {
+        switch self {
+        case .failed,
+             .primingFailed:
+            return true
+        default:
+            return false
+        }
+    }
+
+    var showsDeactivate: Bool {
+        if case .primingFailed = self {
             return true
         }
 
@@ -73,6 +88,12 @@ class PatchPrimingViewModel: ObservableObject {
     }
 
     var status: PatchPrimingStatus {
+        if patchState.isTerminated {
+            return .primingFailed(
+                message: MedtrumPrimePatchError.patchNotPrimeable(state: patchState).description
+            )
+        }
+
         if isPriming {
             return .priming
         }
@@ -106,21 +127,29 @@ class PatchPrimingViewModel: ObservableObject {
 
     private let nextStep: () -> Void
     private let done: () -> Void
+    private let toDeactivation: () -> Void
     private let pumpManager: MedtrumPumpManager?
     init(
         _ pumpManager: MedtrumPumpManager?,
         _ nextStep: @escaping () -> Void,
-        _ done: @escaping () -> Void
+        _ done: @escaping () -> Void,
+        _ toDeactivation: @escaping () -> Void
     ) {
         self.pumpManager = pumpManager
         self.nextStep = nextStep
         self.done = done
+        self.toDeactivation = toDeactivation
 
         guard let pumpManager = self.pumpManager else {
             return
         }
 
         is300u = pumpManager.state.pumpName.contains("300U")
+
+        // Screen can be (re)opened while the patch is already priming: resume showing the progress
+        patchState = pumpManager.state.pumpState
+        isPriming = patchState == .priming
+        primeProgress = Double(pumpManager.state.primeProgress) / 240
         pumpManager.addStatusObserver(self, queue: processQueue)
     }
 
@@ -132,7 +161,7 @@ class PatchPrimingViewModel: ObservableObject {
         #if targetEnvironment(simulator)
             isConnected = true
         #else
-            guard let pumpManager = self.pumpManager, !isConnecting, !isPriming else {
+            guard let pumpManager = self.pumpManager, !isConnecting else {
                 return
             }
 
@@ -161,6 +190,10 @@ class PatchPrimingViewModel: ObservableObject {
                 }
             }
         #endif
+    }
+
+    func deactivatePatch() {
+        toDeactivation()
     }
 
     func startPrime() {
@@ -208,6 +241,12 @@ class PatchPrimingViewModel: ObservableObject {
 
         let newPatchState = pumpManager.state.pumpState
         if newPatchState != patchState {
+            if newPatchState == .priming {
+                isPriming = true
+            } else if patchState == .priming {
+                isPriming = false
+            }
+
             patchState = newPatchState
             primingError = ""
         }
@@ -243,10 +282,8 @@ extension PatchPrimingViewModel: PumpManagerStatusObserver {
                     pumpManager.removeStatusObserver(self)
                     self.done()
                 } else if pumpState.isTerminated {
+                    // status reports .primingFailed based on the terminated patchState
                     self.isPriming = false
-                    self.primingError = MedtrumPrimePatchError
-                        .patchNotPrimeable(state: pumpState)
-                        .description
                 }
             }
         #endif

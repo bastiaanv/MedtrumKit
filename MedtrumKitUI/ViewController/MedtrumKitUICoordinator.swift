@@ -203,7 +203,8 @@ class MedtrumKitUICoordinator: UINavigationController, PumpManagerOnboarding, Co
             let viewModel = PatchPrimingViewModel(
                 pumpManager,
                 { [weak self] in self?.resetNavigationTo([.patchActivationScreen]) },
-                { [weak self] in self?.resetNavigationTo([.settingsScreen]) }
+                { [weak self] in self?.resetNavigationTo([.settingsScreen]) },
+                { [weak self] in self?.navigateTo(.deactivatePatchScreen) }
             )
             return hostingController(
                 rootView: PatchPrimingView(viewModel: viewModel)
