@@ -248,7 +248,7 @@ extension ManagerTempBasalScenarioTests {
         advanceClock(by: 302)
         notifyOnTheManagersClock(Self.halted(at: Self.c1, newestRecord: 119))
         settle()
-        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart, Self.c1)
+        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.laterSegmentStart, Self.c1)
 
         advanceClock(by: 2)
         link.script(CommandType.RESUME_PUMP, PatchBytes.answer(command: CommandType.RESUME_PUMP, body: Data()))
@@ -277,7 +277,7 @@ extension ManagerTempBasalScenarioTests {
             type: .ABSOLUTE_TEMP, sequence: 119, patchId: 251, start: Self.patchTime(399_933_337), rate: 0
         ))
         settle()
-        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.snapshot.shownRunningFrom, Self.patchTime(399_933_337))
+        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.shownRunningFrom, Self.patchTime(399_933_337))
 
         advanceClock(by: 2)
         notifyOnTheManagersClock(Self.halted(at: Self.c1, newestRecord: 120))

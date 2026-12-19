@@ -376,9 +376,9 @@ final class ManagerTempBasalScenarioTests: MedtrumManagerTestCase {
         settle()
 
         let pending = try XCTUnwrap(pumpManager.state.unconfirmedTempBasal)
-        XCTAssertEqual(pending.snapshot.laterSegmentStart, cancelledAt)
-        let basalBefore = try XCTUnwrap(pending.snapshot.basalBefore)
-        let basalBeforeOnPatch = try XCTUnwrap(pending.snapshot.basalBeforeOnPatch)
+        XCTAssertEqual(pending.laterSegmentStart, cancelledAt)
+        let basalBefore = try XCTUnwrap(pending.basalBefore)
+        let basalBeforeOnPatch = try XCTUnwrap(pending.basalBeforeOnPatch)
         XCTAssertEqual(
             pumpManager.unconfirmedTempBasalEnd(pending).timeIntervalSince1970,
             basalBefore.addingTimeInterval(cancelledAt.timeIntervalSince(basalBeforeOnPatch)).timeIntervalSince1970,
@@ -447,7 +447,7 @@ final class ManagerTempBasalScenarioTests: MedtrumManagerTestCase {
         let resumedAt = Self.patchTime(399_933_337 + 600)
         link.notify(PatchBytes.basalNotification(type: .STANDARD, sequence: 119, patchId: 251, start: resumedAt, rate: 0.7))
         settle()
-        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart, resumedAt)
+        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.laterSegmentStart, resumedAt)
 
         advanceClock(by: 24 * Self.minute)
         confirmRecordSequence()
@@ -763,7 +763,7 @@ final class ManagerTempBasalScenarioTests: MedtrumManagerTestCase {
     func testUnansweredTempBasalAStatusShowsRunningIsReportedFromItsStart() {
         let sentAt = startUnansweredTempBasal()
         let batches = delegate.batches.count
-        let written = pumpManager.state.unconfirmedTempBasal?.snapshot
+        let written = pumpManager.state.unconfirmedTempBasal
 
         link.notify(PatchBytes.basalNotification(
             type: .ABSOLUTE_TEMP,
@@ -787,8 +787,8 @@ final class ManagerTempBasalScenarioTests: MedtrumManagerTestCase {
         XCTAssertLessThanOrEqual(confirmed.startDate, Date.now)
         XCTAssertEqual(confirmed.estimatedEndDate.timeIntervalSince(confirmed.startDate), Self.hour, accuracy: 0.001)
         XCTAssertNotNil(written?.writtenAt)
-        XCTAssertEqual(confirmed.snapshot.writtenAt, written?.writtenAt)
-        XCTAssertEqual(confirmed.snapshot.writtenUptime, written?.writtenUptime)
+        XCTAssertEqual(confirmed.writtenAt, written?.writtenAt)
+        XCTAssertEqual(confirmed.writtenUptime, written?.writtenUptime)
 
         XCTAssertEqual(delegate.batches.count, batches + 1)
         let reported = delegate.batches.last?.events.compactMap(\.dose).first { $0.type == .tempBasal }

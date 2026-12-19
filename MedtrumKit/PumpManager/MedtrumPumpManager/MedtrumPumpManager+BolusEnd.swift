@@ -7,10 +7,9 @@ public extension MedtrumPumpManager {
                 return nil
             }
 
-            let running = doseEntry.snapshot
-            guard !running.isFinished,
-                  !Self.statusPredatesCommand(of: running, receivedAt: receivedAt, receivedUptime: receivedUptime),
-                  !(fullSync && running.confirmation == .uncertain)
+            guard !doseEntry.isFinished,
+                  !Self.statusPredatesCommand(of: doseEntry, receivedAt: receivedAt, receivedUptime: receivedUptime),
+                  !(fullSync && doseEntry.confirmation == .uncertain)
             else {
                 return nil
             }
@@ -35,14 +34,13 @@ public extension MedtrumPumpManager {
                 return false
             }
 
-            let running = doseEntry.snapshot
-            guard !running.isFinished,
-                  !Self.statusPredatesCommand(of: running, receivedAt: receivedAt, receivedUptime: receivedUptime)
+            guard !doseEntry.isFinished,
+                  !Self.statusPredatesCommand(of: doseEntry, receivedAt: receivedAt, receivedUptime: receivedUptime)
             else {
                 return false
             }
 
-            if running.confirmation == .uncertain {
+            if doseEntry.confirmation == .uncertain {
                 log.info("The patch reports completing the bolus of \(doseEntry.startDate) whose command went unanswered")
             }
 
@@ -130,16 +128,16 @@ public extension MedtrumPumpManager {
         guard let record else {
             return cancelled == nil
         }
-        return record > pending.sequenceAtSend && (cancelled.map { $0.snapshot.recordSequence != nil } ?? true)
+        return record > pending.sequenceAtSend && (cancelled.map { $0.recordSequence != nil } ?? true)
     }
 
     @discardableResult internal func completeBolusEarly(_ dose: UnfinalizedDose, _ early: EarlyBolusCompletion) -> Bool {
-        guard !dose.snapshot.isFinished else {
+        guard !dose.isFinished else {
             return true
         }
 
         var notIts: String?
-        if let record = early.record, let answered = dose.snapshot.recordSequence, record != answered {
+        if let record = early.record, let answered = dose.recordSequence, record != answered {
             notIts = "it names record #\(record), the bolus is #\(answered)"
         } else if RecordSyncer.steps(early.delivered) > RecordSyncer.steps(dose.value) {
             notIts = "the bolus was for \(dose.value) U"
@@ -165,9 +163,8 @@ public extension MedtrumPumpManager {
     private func recentlyCancelledBolus() -> UnfinalizedDose? {
         let cutoff = Date.now.addingTimeInterval(-Self.cancelledBolusCompletionWindow)
         return state.awaitingRecord.last(where: { dose in
-            let snapshot = dose.snapshot
-            return dose.type == .bolus && snapshot.finishReason == .cancelled && !snapshot.isFinalized &&
-                (snapshot.finishedAt ?? .distantPast) > cutoff
+            return dose.type == .bolus && dose.finishReason == .cancelled && !dose.isFinalized &&
+                (dose.finishedAt ?? .distantPast) > cutoff
         })
     }
 
@@ -177,16 +174,15 @@ public extension MedtrumPumpManager {
                 return
             }
 
-            let ended = cancelled.snapshot
-            let kept = ended.deliveredUnits
-            let isItsOwn = ended.confirmation == .uncertain && state.pendingBolus == nil && isNumberedOnThisPatch(ended) &&
+            let kept = cancelled.deliveredUnits
+            let isItsOwn = cancelled.confirmation == .uncertain && state.pendingBolus == nil && isNumberedOnThisPatch(cancelled) &&
                 record.map { record in
-                    record > ended.sequenceAtSend ?? .max && !state.answeredBolusRecords.contains(record)
+                    record > cancelled.sequenceAtSend ?? .max && !state.answeredBolusRecords.contains(record)
                 } == true
             let changed = isItsOwn ? cancelled.confirmAfterEnd(delivered: delivered) : cancelled.raiseAfterEnd(to: delivered)
             log.info(
                 "Completion of \(delivered) U after the cancel of the bolus of \(cancelled.startDate), record " +
-                    "\(ended.recordSequence.map { "#\($0)" } ?? "-"): " +
+                    "\(cancelled.recordSequence.map { "#\($0)" } ?? "-"): " +
                     (cancelled.deliveredUnits > kept ? "raising its amount from \(kept) U" : "keeping its \(kept) U") +
                     (isItsOwn ? " - it names #\(record ?? 0), its own: its command unanswered, counted as that, not in " +
                         "full, until its record" : "")
@@ -211,9 +207,8 @@ public extension MedtrumPumpManager {
                 return false
             }
 
-            let running = doseEntry.snapshot
-            guard !running.isFinished, let recordSequence = running.recordSequence, newestRecord >= recordSequence,
-                  !Self.statusPredatesCommand(of: running, receivedAt: receivedAt, receivedUptime: receivedUptime)
+            guard !doseEntry.isFinished, let recordSequence = doseEntry.recordSequence, newestRecord >= recordSequence,
+                  !Self.statusPredatesCommand(of: doseEntry, receivedAt: receivedAt, receivedUptime: receivedUptime)
             else {
                 return false
             }
@@ -252,14 +247,13 @@ public extension MedtrumPumpManager {
     }
 
     internal func checkBolusDone(receivedAt: Date, receivedUptime: TimeInterval) {
-        let ended = doseReportLock.withLock { () -> UnfinalizedDose.State? in
+        let ended = doseReportLock.withLock { () -> UnfinalizedDose? in
             guard let doseEntry = state.bolusDose else {
                 return nil
             }
 
-            let running = doseEntry.snapshot
-            guard !running.isFinished, now() >= doseEntry.deliveryDeadline(of: running),
-                  !Self.statusPredatesCommand(of: running, receivedAt: receivedAt, receivedUptime: receivedUptime)
+            guard !doseEntry.isFinished, now() >= doseEntry.deliveryDeadline,
+                  !Self.statusPredatesCommand(of: doseEntry, receivedAt: receivedAt, receivedUptime: receivedUptime)
             else {
                 return nil
             }
@@ -274,13 +268,13 @@ public extension MedtrumPumpManager {
                 "past its deadline",
                 endSeen: false
             )
-            if !Self.isReleasedDriversBolus(doseEntry, running) {
+            if !Self.isReleasedDriversBolus(doseEntry) {
                 noteUncertainDelivery(.bolus, .endNotSeen, of: doseEntry)
             }
             state.bolusDose = nil
             state.lastSync = Date.now
             emitBolusEvents(events)
-            return running
+            return doseEntry
         }
 
         guard let ended else {
@@ -394,8 +388,7 @@ public extension MedtrumPumpManager {
             }
 
             if let bolus = state.bolusDose {
-                let running = bolus.snapshot
-                if running.confirmation == .uncertain, !running.isFinished, !running.uncertaintyReported {
+                if bolus.confirmation == .uncertain, !bolus.isFinished, !bolus.uncertaintyReported {
                     bolusFromLastRun = bolus
                 }
             }
@@ -424,9 +417,8 @@ public extension MedtrumPumpManager {
             }
             bolusFromLastRun = nil
 
-            let running = dose.snapshot
-            if state.bolusDose === dose, !running.isFinished {
-                emitPumpEvents([NewPumpEvent.bolus(dose: dose.doseEntry(of: running, isMutable: true))], replacePendingEvents: false)
+            if state.bolusDose === dose, !dose.isFinished {
+                emitPumpEvents([NewPumpEvent.bolus(dose: dose.toDoseEntry(isMutable: true))], replacePendingEvents: false)
             }
             noteUncertainDelivery(.bolus, .unanswered, of: dose)
             return dose
@@ -441,7 +433,7 @@ public extension MedtrumPumpManager {
     }
 
     internal var bolusesCountedAtSessionEndUntold: [UnfinalizedDose] {
-        state.awaitingRecord.filter { $0.type == .bolus && $0.isFinalized && $0.snapshot.sessionEndAlertPending }
+        state.awaitingRecord.filter { $0.type == .bolus && $0.isFinalized && $0.sessionEndAlertPending }
     }
 
     internal func finalizeInterruptedBolus(countsInFull: Bool = false) -> [NewPumpEvent] {

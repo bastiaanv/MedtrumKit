@@ -106,7 +106,7 @@ extension ManagerBolusScenarioTests {
         XCTAssertTrue(isUncertainDelivery(commandBolus(2.0)))
         settle()
         let unanswered = try XCTUnwrap(reports(of: .bolus).first { $0.syncIdentifier != cancelled.syncIdentifier })
-        XCTAssertEqual(pumpManager.state.bolusDose?.snapshot.sequenceAtSend, 123)
+        XCTAssertEqual(pumpManager.state.bolusDose?.sequenceAtSend, 123)
 
         advanceClock(by: 3 * Self.minute)
         link.notify("200200802800")

@@ -239,11 +239,10 @@ public extension MedtrumPumpManager {
     }
 
     internal func unconfirmedTempBasalEnd(_ pending: UnfinalizedDose) -> Date {
-        let unconfirmed = pending.snapshot
-        guard let later = unconfirmed.laterSegmentStart else {
+        guard let later = pending.laterSegmentStart else {
             return pending.estimatedEndDate
         }
-        guard let basalBefore = unconfirmed.basalBefore, let onPatch = unconfirmed.basalBeforeOnPatch else {
+        guard let basalBefore = pending.basalBefore, let onPatch = pending.basalBeforeOnPatch else {
             return patchTimeOnOurClock(later, notBefore: pending.startDate, notAfter: pending.estimatedEndDate)
         }
         let end = basalBefore.addingTimeInterval(later.timeIntervalSince(onPatch))
@@ -260,16 +259,15 @@ public extension MedtrumPumpManager {
                 return true
             }
 
-            let unconfirmed = pending.snapshot
-            let writtenAt = unconfirmed.writtenAt ?? unconfirmed.sentAt ?? pending.startDate
-            let afterTheCommand = unansweredStartOffset(of: unconfirmed, sentAt: writtenAt, patchTime: start) > Self.unansweredStartSlack
-            guard let prior = unconfirmed.priorSegmentStart, start > prior, afterTheCommand,
-                  !Self.statusPredatesCommand(of: unconfirmed, receivedAt: receivedAt, receivedUptime: receivedUptime)
+            let writtenAt = pending.writtenAt ?? pending.sentAt ?? pending.startDate
+            let afterTheCommand = unansweredStartOffset(of: pending, sentAt: writtenAt, patchTime: start) > Self.unansweredStartSlack
+            guard let prior = pending.priorSegmentStart, start > prior, afterTheCommand,
+                  !Self.statusPredatesCommand(of: pending, receivedAt: receivedAt, receivedUptime: receivedUptime)
             else {
                 return false
             }
 
-            if unconfirmed.laterSegmentStart.map({ start < $0 }) ?? true {
+            if pending.laterSegmentStart.map({ start < $0 }) ?? true {
                 log.info("A segment from \(start) began after the unconfirmed temp basal's command: it ended by then, if it ran")
             }
             pending.noteLaterSegment(startingAt: start)
@@ -343,19 +341,18 @@ public extension MedtrumPumpManager {
                 return
             }
             let dose = state.basalDose
-            let running = dose.snapshot
 
             if dose.type != .suspend {
                 state.basalState = .tempBasal
             }
             let isOurRate = basal.type == .ABSOLUTE_TEMP && RecordSyncer.steps(basal.rate) == RecordSyncer.steps(dose.value)
 
-            if dose.type == .tempBasal, !running.isFinished {
-                if let pumpStartTime = running.pumpStartTime {
+            if dose.type == .tempBasal, !dose.isFinished {
+                if let pumpStartTime = dose.pumpStartTime {
                     if isOurRate, abs(basal.startTime.timeIntervalSince(pumpStartTime)) <= RecordSyncer.tempBasalStartTolerance {
                         dose.noteStatusDelivery(basal.delivery, receivedAt: receivedAt)
 
-                        if fullSync, let stopUnansweredAt = running.stopUnansweredAt, receivedAt > stopUnansweredAt,
+                        if fullSync, let stopUnansweredAt = dose.stopUnansweredAt, receivedAt > stopUnansweredAt,
                            dose.clearStopUnanswered()
                         {
                             noteCancelDidNotStop(dose)
@@ -373,15 +370,15 @@ public extension MedtrumPumpManager {
 
             guard let pending = state.unconfirmedTempBasal else {
                 let utcOffset = state.patchUTCOffset ?? TimeInterval(TimeZone.current.secondsFromGMT())
-                if dose.type == .tempBasal, isOurRate, !running.isFinished, let pumpStartTime = running.pumpStartTime,
+                if dose.type == .tempBasal, isOurRate, !dose.isFinished, let pumpStartTime = dose.pumpStartTime,
                    basal.startTime > pumpStartTime,
-                   Self.isPatchMidnight(basal.startTime, utcOffset: utcOffset) || running.recordMatchDisabled
+                   Self.isPatchMidnight(basal.startTime, utcOffset: utcOffset) || dose.recordMatchDisabled
                 {
                     log.info(
                         "Status shows the temp basal of \(dose.startDate) restarted by the patch at \(basal.startTime) " +
                             "(patch-local midnight or a profile change), still running"
                     )
-                } else if dose.type == .tempBasal, isOurRate, !running.isFinished {
+                } else if dose.type == .tempBasal, isOurRate, !dose.isFinished {
                     log.info("Status shows a \(basal.type) segment at \(basal.rate) U/h from \(basal.startTime), not our temp basal")
                 } else {
                     noteSegmentOfNoTempBasalOfOurs(basal, receivedAt: receivedAt, receivedUptime: receivedUptime)
@@ -397,7 +394,7 @@ public extension MedtrumPumpManager {
 
     private func noteSegmentOfNoTempBasalOfOurs(_ basal: BasalData, receivedAt: Date, receivedUptime: TimeInterval) {
         let tolerance = RecordSyncer.tempBasalStartTolerance
-        let running = state.basalDose.snapshot
+        let running = state.basalDose
 
         guard !state.patchSessionEnded, !state.patchId.isEmpty,
               UInt64(basal.patchId) & 0xFFFF == state.patchId.toUInt64() & 0xFFFF
@@ -467,11 +464,10 @@ public extension MedtrumPumpManager {
         shownBy basal: BasalData,
         receivedAt: Date
     ) -> Bool {
-        let unconfirmed = pending.snapshot
         let isStale = state.lastSegmentStart.map { basal.startTime < $0 } == true
         guard basal.type == .ABSOLUTE_TEMP, RecordSyncer.steps(basal.rate) == RecordSyncer.steps(pending.value),
-              let prior = unconfirmed.priorSegmentStart, basal.startTime >= prior,
-              unconfirmed.laterSegmentStart.map({ basal.startTime < $0 }) ?? true
+              let prior = pending.priorSegmentStart, basal.startTime >= prior,
+              pending.laterSegmentStart.map({ basal.startTime < $0 }) ?? true
         else {
             log.info(
                 "Status shows a \(basal.type) segment at \(basal.rate) U/h from \(basal.startTime): not the temp basal " +
@@ -488,7 +484,7 @@ public extension MedtrumPumpManager {
             pending.noteShownRunning(from: basal.startTime)
             return true
         }
-        guard state.basalDose.type != .suspend, unconfirmed.laterSegmentStart == nil else {
+        guard state.basalDose.type != .suspend, pending.laterSegmentStart == nil else {
             log.warning(
                 "Status shows the segment of the temp basal of \(pending.value) U/h whose command went unanswered, from " +
                     "\(basal.startTime) - late, " +
@@ -499,9 +495,9 @@ public extension MedtrumPumpManager {
             return true
         }
 
-        let sentAt = unconfirmed.sentAt ?? pending.startDate
-        let restarted = unansweredStartOffset(of: unconfirmed, sentAt: sentAt, patchTime: basal.startTime) > Self.recordMatchWindow
-        let start = restarted ? sentAt : unansweredStart(of: unconfirmed, sentAt: sentAt, patchTime: basal.startTime, notAfter: receivedAt)
+        let sentAt = pending.sentAt ?? pending.startDate
+        let restarted = unansweredStartOffset(of: pending, sentAt: sentAt, patchTime: basal.startTime) > Self.recordMatchWindow
+        let start = restarted ? sentAt : unansweredStart(of: pending, sentAt: sentAt, patchTime: basal.startTime, notAfter: receivedAt)
         let tempBasalDose = UnfinalizedDose(
             tempRate: pending.value,
             duration: pending.estimatedEndDate.timeIntervalSince(pending.startDate),
@@ -509,14 +505,14 @@ public extension MedtrumPumpManager {
             automatic: pending.automatic,
             startDate: start
         )
-        tempBasalDose.noteCommand(sentAt: sentAt, uptime: unconfirmed.sentUptime, sequence: unconfirmed.sequenceAtSend ?? 0)
-        if let writtenAt = unconfirmed.writtenAt {
-            tempBasalDose.noteWritten(at: writtenAt, uptime: unconfirmed.writtenUptime)
+        tempBasalDose.noteCommand(sentAt: sentAt, uptime: pending.sentUptime, sequence: pending.sequenceAtSend ?? 0)
+        if let writtenAt = pending.writtenAt {
+            tempBasalDose.noteWritten(at: writtenAt, uptime: pending.writtenUptime)
         }
         tempBasalDose.setPumpStartTime(basal.startTime)
         tempBasalDose.markFirstSegmentUncertain()
 
-        if restarted || unconfirmed.recordMatchDisabled {
+        if restarted || pending.recordMatchDisabled {
             tempBasalDose.disableRecordMatch()
             log.warning(
                 "Status shows the temp basal of \(pending.value) U/h whose command went unanswered running since " +
@@ -550,17 +546,16 @@ public extension MedtrumPumpManager {
             return nil
         }
 
-        let unconfirmed = pending.snapshot
-        let sentAt = unconfirmed.sentAt ?? pending.startDate
+        let sentAt = pending.sentAt ?? pending.startDate
         guard RecordSyncer.steps(record.rate) == RecordSyncer.steps(pending.value),
-              abs(unansweredStartOffset(of: unconfirmed, sentAt: sentAt, patchTime: record.startTime)) <= Self.recordMatchWindow,
-              unconfirmed.priorSegmentStart.map({ record.startTime >= $0 }) ?? true,
-              unconfirmed.laterSegmentStart.map({ record.startTime < $0 }) ?? true
+              abs(unansweredStartOffset(of: pending, sentAt: sentAt, patchTime: record.startTime)) <= Self.recordMatchWindow,
+              pending.priorSegmentStart.map({ record.startTime >= $0 }) ?? true,
+              pending.laterSegmentStart.map({ record.startTime < $0 }) ?? true
         else {
             return nil
         }
 
-        let span = unansweredSpan(of: unconfirmed, sentAt: sentAt, patchTime: record.startTime, notAfter: now(), lasting: record.duration)
+        let span = unansweredSpan(of: pending, sentAt: sentAt, patchTime: record.startTime, notAfter: now(), lasting: record.duration)
         let start = span.start
         let tempBasalDose = UnfinalizedDose(
             tempRate: pending.value,
@@ -569,14 +564,14 @@ public extension MedtrumPumpManager {
             automatic: pending.automatic,
             startDate: start
         )
-        tempBasalDose.noteCommand(sentAt: sentAt, uptime: nil, sequence: unconfirmed.sequenceAtSend ?? 0)
-        if let writtenAt = unconfirmed.writtenAt {
+        tempBasalDose.noteCommand(sentAt: sentAt, uptime: nil, sequence: pending.sequenceAtSend ?? 0)
+        if let writtenAt = pending.writtenAt {
             tempBasalDose.noteWritten(at: writtenAt, uptime: nil)
         }
         tempBasalDose.setPumpStartTime(record.startTime)
 
         let utcOffset = state.patchUTCOffset ?? TimeInterval(TimeZone.current.secondsFromGMT())
-        if unconfirmed.recordMatchDisabled || Self.isPatchMidnight(record.endTime, utcOffset: utcOffset) {
+        if pending.recordMatchDisabled || Self.isPatchMidnight(record.endTime, utcOffset: utcOffset) {
             return runSplitUnconfirmedTempBasal(pending, as: tempBasalDose, shownBy: record, sequence: sequence, endedBy: ending ? now() : nil)
         }
 
@@ -662,19 +657,19 @@ public extension MedtrumPumpManager {
         return ("part of split unconfirmed temp basal \(tempBasalDose.startDate)", events)
     }
 
-    private func unansweredStartOffset(of unconfirmed: UnfinalizedDose.State, sentAt: Date, patchTime: Date) -> TimeInterval {
+    private func unansweredStartOffset(of unconfirmed: UnfinalizedDose, sentAt: Date, patchTime: Date) -> TimeInterval {
         guard let basalBefore = unconfirmed.basalBefore, let onPatch = unconfirmed.basalBeforeOnPatch else {
             return patchTime.timeIntervalSince(sentAt.addingTimeInterval(state.patchClockSkew))
         }
         return patchTime.timeIntervalSince(onPatch) - sentAt.timeIntervalSince(basalBefore)
     }
 
-    private func unansweredStart(of unconfirmed: UnfinalizedDose.State, sentAt: Date, patchTime: Date, notAfter: Date) -> Date {
+    private func unansweredStart(of unconfirmed: UnfinalizedDose, sentAt: Date, patchTime: Date, notAfter: Date) -> Date {
         unansweredSpan(of: unconfirmed, sentAt: sentAt, patchTime: patchTime, notAfter: notAfter, lasting: 0).start
     }
 
     private func unansweredSpan(
-        of unconfirmed: UnfinalizedDose.State,
+        of unconfirmed: UnfinalizedDose,
         sentAt: Date,
         patchTime: Date,
         notAfter: Date,
@@ -708,7 +703,7 @@ public extension MedtrumPumpManager {
         return (floor, later, true)
     }
 
-    private func unansweredStartFloor(of unconfirmed: UnfinalizedDose.State, sentAt: Date) -> Date {
+    private func unansweredStartFloor(of unconfirmed: UnfinalizedDose, sentAt: Date) -> Date {
         let floor = sentAt.addingTimeInterval(-Self.unansweredStartSlack)
         if let basalBefore = unconfirmed.basalBefore {
             return max(floor, basalBefore.addingTimeInterval(Self.afterFinal))

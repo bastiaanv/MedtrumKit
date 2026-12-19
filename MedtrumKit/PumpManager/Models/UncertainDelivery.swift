@@ -141,7 +141,7 @@ public struct UncertainDelivery: RawRepresentable, Equatable {
 
         init(_ dose: UnfinalizedDose) {
             type = dose.type
-            sentAt = dose.snapshot.sentAt ?? dose.startDate
+            sentAt = dose.sentAt ?? dose.startDate
         }
     }
 }

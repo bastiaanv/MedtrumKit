@@ -398,7 +398,7 @@ extension ManagerBolusScenarioTests {
         advanceClock(by: 4)
         notifyProgress(0.7)
         XCTAssertTrue(stallAlerts.isEmpty, "the restart's gap")
-        XCTAssertEqual(pumpManager.state.bolusDose?.snapshot.lastProgressUnits ?? 0, 0.7, accuracy: 0.001)
+        XCTAssertEqual(pumpManager.state.bolusDose?.lastProgressUnits ?? 0, 0.7, accuracy: 0.001)
 
         for _ in 1 ... 4 {
             advanceClock(by: 8)

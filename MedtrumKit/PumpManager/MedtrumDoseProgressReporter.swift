@@ -33,7 +33,7 @@ class MedtrumDoseProgressReporter: DoseProgressTimerEstimator {
     }
 
     func update() {
-        let dose = self.dose.snapshot
+        let dose = self.dose
         let isFinished = dose.isFinished
         let deliveredUnits = dose.deliveredUnits
         var changed = false

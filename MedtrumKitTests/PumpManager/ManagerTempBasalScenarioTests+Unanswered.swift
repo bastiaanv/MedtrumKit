@@ -524,7 +524,7 @@ extension ManagerTempBasalScenarioTests {
         ))
         XCTAssertNil(commandTempBasal(1, duration: 30 * Self.minute))
         settle()
-        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.snapshot.endRecord, "no cancel named its record")
+        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.endRecord, "no cancel named its record")
 
         advanceClock(by: 60)
         link.script(CommandType.SUSPEND_PUMP, .fragments(["071c050000001800"]))
@@ -788,7 +788,7 @@ extension ManagerTempBasalScenarioTests {
         let sentAt = Date.now
         XCTAssertTrue(isUncertainDelivery(commandTempBasal(0, duration: Self.hour)))
         settle()
-        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.snapshot.basalBefore)
+        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.basalBefore)
 
         link.notify(PatchBytes.basalNotification(type: .ABSOLUTE_TEMP, sequence: 118, patchId: 251, start: patchNow.addingTimeInterval(-3), rate: 0))
         settle()
@@ -802,7 +802,7 @@ extension ManagerTempBasalScenarioTests {
         startUnansweredTempBasal(patchAhead: -3600)
         link.notify(PatchBytes.basalNotification(type: .STANDARD, sequence: 119, patchId: 251, start: Self.patchTime(399_933_336), rate: 0.7))
         settle()
-        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart)
+        XCTAssertNil(pumpManager.state.unconfirmedTempBasal?.laterSegmentStart)
 
         link.notify("200001" + "7800fb00")
         settle()
@@ -820,7 +820,7 @@ extension ManagerTempBasalScenarioTests {
         let later = Self.patchTime(399_933_337 + 600)
         link.notify(PatchBytes.basalNotification(type: .STANDARD, sequence: 119, patchId: 251, start: later, rate: 0.7))
         settle()
-        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart, later)
+        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.laterSegmentStart, later)
     }
 
     func testTakenOverTempBasalWithNoCancelSegmentKnownIsMatchedThroughTheSkew() throws {
@@ -840,7 +840,7 @@ extension ManagerTempBasalScenarioTests {
         )
         makeManager(state)
         let pending = try XCTUnwrap(pumpManager.state.unconfirmedTempBasal)
-        XCTAssertNil(pending.snapshot.basalBeforeOnPatch)
+        XCTAssertNil(pending.basalBeforeOnPatch)
 
         link.notify("200001" + "7800fb00")
         settle()
@@ -1484,7 +1484,7 @@ extension ManagerTempBasalScenarioTests {
         settle()
 
         let patchStart = Self.patchTime(399_933_338)
-        let unconfirmed = try XCTUnwrap(pumpManager.state.unconfirmedTempBasal?.snapshot)
+        let unconfirmed = try XCTUnwrap(pumpManager.state.unconfirmedTempBasal?)
         let basalBefore = try XCTUnwrap(unconfirmed.basalBefore)
         let basalBeforeOnPatch = try XCTUnwrap(unconfirmed.basalBeforeOnPatch)
         link.script(

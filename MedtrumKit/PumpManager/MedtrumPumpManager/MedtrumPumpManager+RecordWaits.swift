@@ -10,7 +10,7 @@ public extension MedtrumPumpManager {
             if let pending = state.unconfirmedTempBasal, !mayHaveSkippedRecord(of: pending) {
                 let end = unconfirmedTempBasalEnd(pending)
                 if RecordSyncer.fallbackRule(since: end, caughtUp: isCaughtUp(after: end), now: checkedAt) == .noRecord {
-                    if let shownFrom = pending.snapshot.shownRunningFrom {
+                    if let shownFrom = pending.shownRunningFrom {
                         dropUnconfirmedTempBasalShownRunning(pending, from: shownFrom)
                     } else {
                         dropUnconfirmedTempBasal(
@@ -26,8 +26,7 @@ public extension MedtrumPumpManager {
 
             let reading = pendingTempBasalEndStorage?.dose
             let overdue = state.awaitingRecord.compactMap { dose -> (dose: UnfinalizedDose, rule: RecordSyncer.FallbackRule)? in
-                let snapshot = dose.snapshot
-                guard !snapshot.isFinalized, !snapshot.endedOpen, dose !== reading, let finishedAt = snapshot.finishedAt,
+                guard !dose.isFinalized, !dose.endedOpen, dose !== reading, let finishedAt = dose.finishedAt,
                       let rule = RecordSyncer.fallbackRule(since: finishedAt, caughtUp: isCaughtUp(after: finishedAt), now: checkedAt)
                 else {
                     return nil
@@ -61,8 +60,8 @@ public extension MedtrumPumpManager {
             }
 
             let neverRan = unansweredBolusNeverRan(dose)
-            let endedUnseen = Self.isReleasedDriversBolus(dose) && dose.snapshot.finishReason == .completionNotSeen &&
-                dose.snapshot.confirmation == .confirmed
+            let endedUnseen = Self.isReleasedDriversBolus(dose) && dose.finishReason == .completionNotSeen &&
+                dose.confirmation == .confirmed
             if endedUnseen {
                 noteUncertainDelivery(.bolus, .endNotSeen, of: dose)
             }
@@ -75,13 +74,12 @@ public extension MedtrumPumpManager {
                 }
             }
 
-            let final = dose.snapshot
             log.warning(
-                "Finalized the \(dose.type.rawValue) of \(dose.startDate) (\(final.finishReason?.rawValue ?? "-")) " +
-                    "without its record, \(reason(dose)): \(final.finalDeliveredUnits ?? 0) U delivered, by our estimate"
+                "Finalized the \(dose.type.rawValue) of \(dose.startDate) (\(dose.finishReason?.rawValue ?? "-")) " +
+                    "without its record, \(reason(dose)): \(dose.finalDeliveredUnits ?? 0) U delivered, by our estimate"
             )
 
-            if dose.type == .bolus, final.confirmation == .uncertain, dose.countsInFull(final), !neverRan {
+            if dose.type == .bolus, dose.confirmation == .uncertain, dose.countsInFull, !neverRan {
                 emitAlert(alertType: .bolusCountedAsDelivered(units: dose.value))
             }
 
@@ -123,8 +121,7 @@ public extension MedtrumPumpManager {
 
     private func recordWaits(at checkedAt: Date) -> [Date] {
         var waitingSince = state.awaitingRecord.compactMap { dose -> Date? in
-            let snapshot = dose.snapshot
-            return snapshot.isFinalized || awaitsItsReadAfterTheCommand(snapshot, at: checkedAt) ? nil : snapshot.finishedAt
+            return dose.isFinalized || awaitsItsReadAfterTheCommand(dose, at: checkedAt) ? nil : dose.finishedAt
         }
         if let pending = state.unconfirmedTempBasal {
             waitingSince.append(unconfirmedTempBasalEnd(pending))
@@ -141,16 +138,14 @@ public extension MedtrumPumpManager {
 
     internal var bolusesWithoutTheirAnsweredRecord: [UnfinalizedDose] {
         ([state.bolusDose].compactMap { $0 } + state.awaitingRecord).filter { dose in
-            let snapshot = dose.snapshot
-            return dose.type == .bolus && snapshot.recordSequence == nil && !snapshot.isFinalized
+            return dose.type == .bolus && dose.recordSequence == nil && !dose.isFinalized
         }
     }
 
     internal var unansweredBoluses: [UnfinalizedDose] {
         ([state.bolusDose].compactMap { $0 } + state.awaitingRecord).filter { dose in
-            let snapshot = dose.snapshot
-            return dose.type == .bolus && snapshot.confirmation == .uncertain && snapshot.recordSequence == nil &&
-                !snapshot.isFinalized
+            return dose.type == .bolus && dose.confirmation == .uncertain && dose.recordSequence == nil &&
+                !dose.isFinalized
         }
     }
 
@@ -159,41 +154,40 @@ public extension MedtrumPumpManager {
             return
         }
         doseReportLock.withLock {
-            for dose in unansweredBoluses where isNumberedOnThisPatch(dose.snapshot) {
+            for dose in unansweredBoluses where isNumberedOnThisPatch(dose) {
                 dose.noteRecordRead(sequence)
             }
         }
     }
 
     private func unansweredBolusNeverRan(_ dose: UnfinalizedDose) -> Bool {
-        let snapshot = dose.snapshot
-        guard dose.type == .bolus, snapshot.confirmation == .uncertain, snapshot.recordSequence == nil else {
+        guard dose.type == .bolus, dose.confirmation == .uncertain, dose.recordSequence == nil else {
             return false
         }
 
-        let deadline = dose.deliveryDeadline(of: snapshot)
+        let deadline = dose.deliveryDeadline
         let mayHaveRun: String
-        if snapshot.finishReason != .completionNotSeen {
-            mayHaveRun = "it was \(snapshot.finishReason?.rawValue ?? "not ended")"
-        } else if snapshot.sequenceAtSend == nil {
+        if dose.finishReason != .completionNotSeen {
+            mayHaveRun = "it was \(dose.finishReason?.rawValue ?? "not ended")"
+        } else if dose.sequenceAtSend == nil {
             mayHaveRun = "the record known when it went out was not kept"
-        } else if !isNumberedOnThisPatch(snapshot) {
-            mayHaveRun = "the record known when it went out, #\(snapshot.sequenceAtSend ?? 0), is " +
-                (snapshot.sequencePatchId.map { "patch \($0)'s, not this one's" } ?? "of no patch known, and no session runs")
+        } else if !isNumberedOnThisPatch(dose) {
+            mayHaveRun = "the record known when it went out, #\(dose.sequenceAtSend ?? 0), is " +
+                (dose.sequencePatchId.map { "patch \($0)'s, not this one's" } ?? "of no patch known, and no session runs")
         } else if now() < deadline {
             mayHaveRun = "it is not past its deadline"
-        } else if !sequenceConfirmed(after: deadline, of: snapshot) {
+        } else if !sequenceConfirmed(after: deadline, of: dose) {
             mayHaveRun = "the patch has not told its newest record since its deadline"
-        } else if let sequenceAtSend = snapshot.sequenceAtSend, sequenceAtSend > state.currentSequenceNumber {
+        } else if let sequenceAtSend = dose.sequenceAtSend, sequenceAtSend > state.currentSequenceNumber {
             mayHaveRun = "the record known when it went out, #\(sequenceAtSend), is past the patch's newest - another patch's"
-        } else if let through = snapshot.recordsReadThrough ?? snapshot.sequenceAtSend, through < state.currentSequenceNumber {
+        } else if let through = dose.recordsReadThrough ?? dose.sequenceAtSend, through < state.currentSequenceNumber {
             mayHaveRun = "records \(through + 1)...\(state.currentSequenceNumber) were not all read in order, it may be one of them"
-        } else if let possible = snapshot.possibleRecord {
+        } else if let possible = dose.possibleRecord {
             mayHaveRun = "record \(possible) could be its"
         } else {
             log.warning(
                 "The bolus of \(dose.startDate) whose command went unanswered never ran: no record past " +
-                    "\(snapshot.sequenceAtSend.map(String.init) ?? "-") up to \(state.currentSequenceNumber) is its - 0 U"
+                    "\(dose.sequenceAtSend.map(String.init) ?? "-") up to \(state.currentSequenceNumber) is its - 0 U"
             )
             return true
         }
@@ -202,21 +196,21 @@ public extension MedtrumPumpManager {
         return false
     }
 
-    private func sequenceConfirmed(after deadline: Date, of snapshot: UnfinalizedDose.State) -> Bool {
+    private func sequenceConfirmed(after deadline: Date, of dose: UnfinalizedDose) -> Bool {
         guard let confirmed = state.sequenceConfirmedInThisRun else {
             return false
         }
-        if let sentUptime = snapshot.sentUptime, let sentAt = snapshot.sentAt {
+        if let sentUptime = dose.sentUptime, let sentAt = dose.sentAt {
             return confirmed.uptime > sentUptime + deadline.timeIntervalSince(sentAt)
         }
         return confirmed.at > deadline
     }
 
-    internal func isNumberedOnThisPatch(_ snapshot: UnfinalizedDose.State) -> Bool {
+    internal func isNumberedOnThisPatch(_ dose: UnfinalizedDose) -> Bool {
         guard !state.patchSessionEnded else {
             return false
         }
-        guard let patchId = snapshot.sequencePatchId else {
+        guard let patchId = dose.sequencePatchId else {
             return true
         }
         return state.recordNumbersPatchId == patchId
@@ -224,7 +218,7 @@ public extension MedtrumPumpManager {
 
     internal func noteSkippedRecord(_ sequence: Int) {
         doseReportLock.withLock {
-            guard let pending = state.unconfirmedTempBasal, sequence > pending.snapshot.sequenceAtSend ?? 0 else {
+            guard let pending = state.unconfirmedTempBasal, sequence > pending.sequenceAtSend ?? 0 else {
                 return
             }
             log.warning("Record \(sequence) was skipped, and could be that of the temp basal whose command went unanswered")
@@ -233,7 +227,7 @@ public extension MedtrumPumpManager {
     }
 
     private func mayHaveSkippedRecord(of pending: UnfinalizedDose) -> Bool {
-        let sequenceAtSend = pending.snapshot.sequenceAtSend ?? 0
+        let sequenceAtSend = pending.sequenceAtSend ?? 0
         return state.skippedRecordSequences.contains { $0 > sequenceAtSend }
     }
 }

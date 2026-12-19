@@ -482,7 +482,7 @@ final class ManagerTempBasalBackToBackScenarioTests: MedtrumManagerTestCase {
             sequence: 131, patchId: Self.patchId, type: .ABSOLUTE_TEMP, start: Self.start1, end: midnight, rate: 1.2, delivered: 0.15
         ))
         syncRecords()
-        XCTAssertEqual(pumpManager.state.basalDose.snapshot.recordedParts.map(\.sequence), [131])
+        XCTAssertEqual(pumpManager.state.basalDose.recordedParts.map(\.sequence), [131])
 
         link.script(CommandType.CANCEL_TEMP_BASAL, cancelAnswer(record: 132, at: Self.end1))
         link.script(CommandType.SET_TEMP_BASAL, setAnswer(rate: 0.5, record: 133, at: Self.end1.addingTimeInterval(1)))

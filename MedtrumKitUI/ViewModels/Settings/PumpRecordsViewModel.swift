@@ -129,26 +129,25 @@ class PumpRecordsViewModel: ObservableObject, PumpManagerStatusObserver {
         }
 
         for dose in state.awaitingRecord {
-            let snapshot = dose.snapshot
             var detail = "programmed=\(units(dose.value))" + (dose.type == .tempBasal ? "/h" : "")
             if dose.type == .bolus {
-                detail += " delivered=\(units(snapshot.deliveredUnits))"
-                detail += " record=\(snapshot.recordSequence.map { "#\($0)" } ?? "-")"
+                detail += " delivered=\(units(dose.deliveredUnits))"
+                detail += " record=\(dose.recordSequence.map { "#\($0)" } ?? "-")"
             }
-            detail += " \(snapshot.finishReason?.rawValue ?? "-")"
-            detail += " ended=\(snapshot.observedEndDate.map { dateFormatter.string(from: $0) } ?? "unseen")"
-            detail += " patchStart=\(snapshot.pumpStartTime.map { dateFormatter.string(from: $0) } ?? "-")"
-            if snapshot.recordMatchDisabled {
+            detail += " \(dose.finishReason?.rawValue ?? "-")"
+            detail += " ended=\(dose.observedEndDate.map { dateFormatter.string(from: $0) } ?? "unseen")"
+            detail += " patchStart=\(dose.pumpStartTime.map { dateFormatter.string(from: $0) } ?? "-")"
+            if dose.recordMatchDisabled {
                 detail += " noRecordMatch"
             }
-            if let finalEndDate = snapshot.finalEndDate {
-                detail += " final=\(snapshot.finalDeliveredUnits.map { units($0) } ?? "-")"
+            if let finalEndDate = dose.finalEndDate {
+                detail += " final=\(dose.finalDeliveredUnits.map { units($0) } ?? "-")"
                 detail += " finalEnd=\(dateFormatter.string(from: finalEndDate))"
             }
 
             doses.append(TrackedDose(
                 id: "awaiting-\(dose.type.rawValue)-\(dose.startDate.timeIntervalSince1970)",
-                kind: "\(dose.type.rawValue.uppercased()) (\(snapshot.isFinalized ? "final, unconfirmed" : "awaiting record"))",
+                kind: "\(dose.type.rawValue.uppercased()) (\(dose.isFinalized ? "final, unconfirmed" : "awaiting record"))",
                 start: dose.startDate,
                 detail: detail
             ))

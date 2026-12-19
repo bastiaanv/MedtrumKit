@@ -488,7 +488,7 @@ extension ManagerTempBasalBackToBackScenarioTests {
         response.receivedUptime += uptimeOffset.value - 10 * Self.minute
         link.onQueue { self.pumpManager.handleStatus(response, duringReconnect: false, fullSync: false) }
         settle()
-        XCTAssertEqual(first.snapshot.statusDelivery ?? 0, 0.1, accuracy: 0.001)
+        XCTAssertEqual(first.statusDelivery ?? 0, 0.1, accuracy: 0.001)
 
         scriptReplacement(of: 1)
         link.script(CommandType.GET_RECORD, .timeout)

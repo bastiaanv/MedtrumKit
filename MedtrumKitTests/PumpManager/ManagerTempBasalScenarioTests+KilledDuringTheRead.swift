@@ -94,7 +94,7 @@ extension ManagerTempBasalScenarioTests {
         let written = link.writtenCommands.count
         let ended = try XCTUnwrap(pumpManager.state.awaitingRecord.first { $0.type == .tempBasal })
         XCTAssertTrue(ended.isFinished)
-        XCTAssertNil(ended.snapshot.endReadLastRecord)
+        XCTAssertNil(ended.endReadLastRecord)
         XCTAssertNil(pumpManager.pendingTempBasalEnd)
 
         pumpManager.resendUnacknowledgedFinalsIfDue()
@@ -170,15 +170,15 @@ extension ManagerTempBasalScenarioTests {
         dose.noteEndRead(lastRecord: 131, patchEnd: Self.ourEnd)
 
         let restored = try XCTUnwrap(UnfinalizedDose(rawValue: dose.rawValue))
-        XCTAssertEqual(restored.snapshot.endReadLastRecord, 131)
-        XCTAssertEqual(restored.snapshot.endReadPatchEnd, Self.ourEnd)
+        XCTAssertEqual(restored.endReadLastRecord, 131)
+        XCTAssertEqual(restored.endReadPatchEnd, Self.ourEnd)
 
         var raw = dose.rawValue
         raw["endReadLastRecord"] = nil
         raw["endReadPatchEnd"] = nil
         let old = try XCTUnwrap(UnfinalizedDose(rawValue: raw))
-        XCTAssertNil(old.snapshot.endReadLastRecord)
-        XCTAssertNil(old.snapshot.endReadPatchEnd)
+        XCTAssertNil(old.endReadLastRecord)
+        XCTAssertNil(old.endReadPatchEnd)
         XCTAssertTrue(old.isFinished)
     }
 

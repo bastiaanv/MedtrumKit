@@ -11,7 +11,7 @@ extension ManagerTempBasalScenarioTests {
             PatchBytes.basalNotification(type: .ABSOLUTE_TEMP, sequence: 130, patchId: 251, start: Self.ourStart, rate: 1.2, delivered: 0.1),
             receivedAgo: 10 * Self.minute
         )
-        XCTAssertEqual(tempBasal.snapshot.statusDelivery ?? 0, 0.1, accuracy: 0.001)
+        XCTAssertEqual(tempBasal.statusDelivery ?? 0, 0.1, accuracy: 0.001)
 
         let final = cancelItUnread()
         XCTAssertEqual(final?.deliveredUnits ?? 0, 0.3, accuracy: 0.001)
@@ -707,12 +707,12 @@ extension ManagerTempBasalScenarioTests {
         }
         syncRecords(.loopSync)
         XCTAssertEqual(pumpManager.state.syncedSequenceNumber, 948)
-        XCTAssertEqual(pumpManager.state.basalDose.snapshot.recordedParts.map(\.sequence), [946])
+        XCTAssertEqual(pumpManager.state.basalDose.recordedParts.map(\.sequence), [946])
         XCTAssertEqual(pumpManager.recordStore.records.first { $0.id == 946 }?.outcome?.hasPrefix("part of running temp basal"), true)
         XCTAssertEqual(delegate.batches.count, 0)
         XCTAssertEqual(
-            MedtrumPumpState(rawValue: pumpManager.state.rawValue).basalDose.snapshot.recordedParts,
-            pumpManager.state.basalDose.snapshot.recordedParts,
+            MedtrumPumpState(rawValue: pumpManager.state.rawValue).basalDose.recordedParts,
+            pumpManager.state.basalDose.recordedParts,
             "saved with the state"
         )
 
@@ -742,7 +742,7 @@ extension ManagerTempBasalScenarioTests {
             link.script(CommandType.GET_RECORD, .fragments(fragments))
         }
         syncRecords(.loopSync)
-        XCTAssertEqual(pumpManager.state.basalDose.snapshot.recordedParts.map(\.sequence), [946])
+        XCTAssertEqual(pumpManager.state.basalDose.recordedParts.map(\.sequence), [946])
 
         link.script(CommandType.CANCEL_TEMP_BASAL, fragments: "121967000000010e00b503ec00ae13ab17b500")
         link.script(CommandType.GET_RECORD, PatchBytes.basalRecord(

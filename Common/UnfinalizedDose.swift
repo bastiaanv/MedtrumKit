@@ -61,97 +61,58 @@ public class UnfinalizedDose {
         }
     }
 
-    public struct State {
-        public fileprivate(set) var deliveredUnits: Double = 0
+    public private(set) var deliveredUnits: Double = 0
+    public private(set) var pumpStartTime: Date?
+    public private(set) var finishReason: FinishReason?
+    public private(set) var finishedAt: Date?
+    public private(set) var observedEndDate: Date?
+    public private(set) var lastProgressAt: Date?
+    public private(set) var lastProgressUnits: Double?
+    public private(set) var lastProgressUptime: TimeInterval?
+    public private(set) var recordMatchDisabled = false
+    public private(set) var statusDelivery: Double?
+    public private(set) var statusDeliveryReceivedAt: Date?
+    public private(set) var recordedParts: [RecordedPart] = []
+    public private(set) var endedOpen = false
+    public private(set) var endRecord: Int?
+    public private(set) var patchEndTime: Date?
+    public private(set) var endReadLastRecord: Int?
+    public private(set) var endReadPatchEnd: Date?
+    public private(set) var endReadAwaitsRecord = false
+    public private(set) var finalDeliveredUnits: Double?
+    public private(set) var finalEndDate: Date?
+    public private(set) var finalizedAt: Date?
+    public private(set) var confirmation: Confirmation = .confirmed
+    public private(set) var uncertaintyReported = false
+    public private(set) var sessionEndAlertPending = false
+    public private(set) var sentAt: Date?
+    public private(set) var sentUptime: TimeInterval?
+    public private(set) var writtenAt: Date?
+    public private(set) var writtenUptime: TimeInterval?
+    public private(set) var sequenceAtSend: Int?
+    public private(set) var sequencePatchId: Int?
+    public private(set) var recordSequence: Int?
+    public private(set) var answeredRecordTaken = false
+    public private(set) var recordsReadThrough: Int?
+    public private(set) var possibleRecord: Int?
+    public private(set) var priorSegmentStart: Date?
+    public private(set) var laterSegmentStart: Date?
+    public private(set) var shownRunningFrom: Date?
+    public private(set) var stopUnansweredAt: Date?
+    public private(set) var basalBefore: Date?
+    public private(set) var basalBeforeOnPatch: Date?
+    public private(set) var firstSegmentUncertain = false
 
-        public fileprivate(set) var pumpStartTime: Date?
-
-        public fileprivate(set) var finishReason: FinishReason?
-        public fileprivate(set) var finishedAt: Date?
-        public fileprivate(set) var observedEndDate: Date?
-        public fileprivate(set) var lastProgressAt: Date?
-        public fileprivate(set) var lastProgressUnits: Double?
-        public fileprivate(set) var lastProgressUptime: TimeInterval?
-
-        public fileprivate(set) var recordMatchDisabled = false
-
-        public fileprivate(set) var statusDelivery: Double?
-        public fileprivate(set) var statusDeliveryReceivedAt: Date?
-
-        public fileprivate(set) var recordedParts: [RecordedPart] = []
-
-        public fileprivate(set) var endedOpen = false
-        public fileprivate(set) var endRecord: Int?
-        public fileprivate(set) var patchEndTime: Date?
-        public fileprivate(set) var endReadLastRecord: Int?
-        public fileprivate(set) var endReadPatchEnd: Date?
-        public fileprivate(set) var endReadAwaitsRecord = false
-
-        public fileprivate(set) var finalDeliveredUnits: Double?
-        public fileprivate(set) var finalEndDate: Date?
-        public fileprivate(set) var finalizedAt: Date?
-
-        public fileprivate(set) var confirmation: Confirmation = .confirmed
-        public fileprivate(set) var uncertaintyReported = false
-        public fileprivate(set) var sessionEndAlertPending = false
-
-        public fileprivate(set) var sentAt: Date?
-        public fileprivate(set) var sentUptime: TimeInterval?
-        public fileprivate(set) var writtenAt: Date?
-        public fileprivate(set) var writtenUptime: TimeInterval?
-        public fileprivate(set) var sequenceAtSend: Int?
-        public fileprivate(set) var sequencePatchId: Int?
-        public fileprivate(set) var recordSequence: Int?
-        public fileprivate(set) var answeredRecordTaken = false
-        public fileprivate(set) var recordsReadThrough: Int?
-        public fileprivate(set) var possibleRecord: Int?
-        public fileprivate(set) var priorSegmentStart: Date?
-        public fileprivate(set) var laterSegmentStart: Date?
-        public fileprivate(set) var shownRunningFrom: Date?
-        public fileprivate(set) var stopUnansweredAt: Date?
-        public fileprivate(set) var basalBefore: Date?
-        public fileprivate(set) var basalBeforeOnPatch: Date?
-        public fileprivate(set) var firstSegmentUncertain = false
-
-        public var isFinished: Bool {
-            finishedAt != nil
-        }
-
-        public var isFinalized: Bool {
-            finalEndDate != nil
-        }
-
-        @discardableResult fileprivate mutating func raiseAfterEnd(to delivered: Double) -> Bool {
-            guard isFinished, !isFinalized, delivered > deliveredUnits else {
-                return false
-            }
-            deliveredUnits = delivered
-            return true
-        }
+    public var isFinished: Bool {
+        finishedAt != nil
     }
 
-    private let locked = Locked(State())
-
-    public var snapshot: State {
-        locked.value
+    public var isFinalized: Bool {
+        finalEndDate != nil
     }
 
-    public var deliveredUnits: Double { snapshot.deliveredUnits }
-    public var pumpStartTime: Date? { snapshot.pumpStartTime }
-    public var finishReason: FinishReason? { snapshot.finishReason }
-    public var finishedAt: Date? { snapshot.finishedAt }
-    public var observedEndDate: Date? { snapshot.observedEndDate }
-    public var lastProgressAt: Date? { snapshot.lastProgressAt }
-    public var lastProgressUnits: Double? { snapshot.lastProgressUnits }
-    public var recordMatchDisabled: Bool { snapshot.recordMatchDisabled }
-    public var finalDeliveredUnits: Double? { snapshot.finalDeliveredUnits }
-    public var finalEndDate: Date? { snapshot.finalEndDate }
-    public var finalizedAt: Date? { snapshot.finalizedAt }
-    public var isFinished: Bool { snapshot.isFinished }
-    public var isFinalized: Bool { snapshot.isFinalized }
-    public var confirmation: Confirmation { snapshot.confirmation }
-    public var sentAt: Date? { snapshot.sentAt }
-    public var recordSequence: Int? { snapshot.recordSequence }
+    /// Serialises transitions and `rawValue`; single-property reads are not locked.
+    private let lock = NSLock()
 
     public init(
         units: Double,
@@ -168,9 +129,7 @@ public class UnfinalizedDose {
         self.insulinType = insulinType
         automatic = activationType.isAutomatic
 
-        var state = State()
-        state.confirmation = confirmation
-        locked.value = state
+        self.confirmation = confirmation
     }
 
     public init(basalRate: Double, insulinType: InsulinType?, startDate: Date = Date.now) {
@@ -197,9 +156,7 @@ public class UnfinalizedDose {
         estimatedEndDate = startDate.addingTimeInterval(duration)
         self.automatic = automatic
 
-        var state = State()
-        state.confirmation = confirmation
-        locked.value = state
+        self.confirmation = confirmation
     }
 
     public init(suspendStartTime: Date) {
@@ -249,10 +206,8 @@ public class UnfinalizedDose {
             return nil
         }
 
-        var state = State()
-
         if let rawDeliveredUnits = rawValue["deliveredUnits"] as? Double {
-            state.deliveredUnits = rawDeliveredUnits
+            self.deliveredUnits = rawDeliveredUnits
         } else {
             logger.warning("Couldn't convert deliveredUnits")
             return nil
@@ -274,122 +229,124 @@ public class UnfinalizedDose {
         }
 
         decisionId = (rawValue["decisionId"] as? String).flatMap(UUID.init(uuidString:))
-        state.pumpStartTime = rawValue["pumpStartTime"] as? Date
-        state.finishReason = (rawValue["finishReason"] as? FinishReason.RawValue).flatMap(FinishReason.init(rawValue:))
-        state.finishedAt = rawValue["finishedAt"] as? Date
-        state.observedEndDate = rawValue["observedEndDate"] as? Date
-        state.lastProgressAt = rawValue["lastProgressAt"] as? Date
-        state.lastProgressUnits = rawValue["lastProgressUnits"] as? Double
-        state.recordMatchDisabled = rawValue["recordMatchDisabled"] as? Bool ?? false
+        self.pumpStartTime = rawValue["pumpStartTime"] as? Date
+        self.finishReason = (rawValue["finishReason"] as? FinishReason.RawValue).flatMap(FinishReason.init(rawValue:))
+        self.finishedAt = rawValue["finishedAt"] as? Date
+        self.observedEndDate = rawValue["observedEndDate"] as? Date
+        self.lastProgressAt = rawValue["lastProgressAt"] as? Date
+        self.lastProgressUnits = rawValue["lastProgressUnits"] as? Double
+        self.recordMatchDisabled = rawValue["recordMatchDisabled"] as? Bool ?? false
         if let statusDeliveryReceivedAt = rawValue["statusDeliveryReceivedAt"] as? Date,
            let statusDelivery = rawValue["statusDelivery"] as? Double
         {
-            state.statusDelivery = statusDelivery
-            state.statusDeliveryReceivedAt = statusDeliveryReceivedAt
+            self.statusDelivery = statusDelivery
+            self.statusDeliveryReceivedAt = statusDeliveryReceivedAt
         }
 
-        state.recordedParts = (rawValue["recordedParts"] as? [[String: Any]])?.compactMap(RecordedPart.init(rawValue:)) ?? []
-        state.endedOpen = rawValue["endedOpen"] as? Bool ?? false
-        state.endRecord = rawValue["endRecord"] as? Int
-        state.patchEndTime = rawValue["patchEndTime"] as? Date
-        state.endReadLastRecord = rawValue["endReadLastRecord"] as? Int
-        state.endReadPatchEnd = rawValue["endReadPatchEnd"] as? Date
-        state.endReadAwaitsRecord = rawValue["endReadAwaitsRecord"] as? Bool ?? false
+        self.recordedParts = (rawValue["recordedParts"] as? [[String: Any]])?.compactMap(RecordedPart.init(rawValue:)) ?? []
+        self.endedOpen = rawValue["endedOpen"] as? Bool ?? false
+        self.endRecord = rawValue["endRecord"] as? Int
+        self.patchEndTime = rawValue["patchEndTime"] as? Date
+        self.endReadLastRecord = rawValue["endReadLastRecord"] as? Int
+        self.endReadPatchEnd = rawValue["endReadPatchEnd"] as? Date
+        self.endReadAwaitsRecord = rawValue["endReadAwaitsRecord"] as? Bool ?? false
 
         if let finalEndDate = rawValue["finalEndDate"] as? Date {
-            state.finalEndDate = finalEndDate
-            state.finalDeliveredUnits = rawValue["finalDeliveredUnits"] as? Double
-            state.finalizedAt = rawValue["finalizedAt"] as? Date
+            self.finalEndDate = finalEndDate
+            self.finalDeliveredUnits = rawValue["finalDeliveredUnits"] as? Double
+            self.finalizedAt = rawValue["finalizedAt"] as? Date
         }
 
-        state.confirmation = (rawValue["confirmation"] as? Confirmation.RawValue).flatMap(Confirmation.init(rawValue:)) ??
+        self.confirmation = (rawValue["confirmation"] as? Confirmation.RawValue).flatMap(Confirmation.init(rawValue:)) ??
             .confirmed
-        state.uncertaintyReported = rawValue["uncertaintyReported"] as? Bool ?? false
-        state.sessionEndAlertPending = rawValue["sessionEndAlertPending"] as? Bool ?? false
-        state.sentAt = rawValue["sentAt"] as? Date ?? (type == .bolus ? startDate : nil)
-        state.writtenAt = rawValue["writtenAt"] as? Date
-        state.sequenceAtSend = rawValue["sequenceAtSend"] as? Int
-        state.sequencePatchId = rawValue["sequencePatchId"] as? Int
-        state.recordSequence = rawValue["recordSequence"] as? Int
-        state.answeredRecordTaken = rawValue["answeredRecordTaken"] as? Bool ?? false
-        state.recordsReadThrough = rawValue["recordsReadThrough"] as? Int
-        state.possibleRecord = rawValue["possibleRecord"] as? Int
-        state.priorSegmentStart = rawValue["priorSegmentStart"] as? Date
-        state.laterSegmentStart = rawValue["laterSegmentStart"] as? Date
-        state.shownRunningFrom = rawValue["shownRunningFrom"] as? Date
-        state.stopUnansweredAt = rawValue["stopUnansweredAt"] as? Date
-        state.basalBefore = rawValue["basalBefore"] as? Date
-        state.basalBeforeOnPatch = rawValue["basalBeforeOnPatch"] as? Date
-        state.firstSegmentUncertain = rawValue["firstSegmentUncertain"] as? Bool ?? false
-
-        locked.value = state
+        self.uncertaintyReported = rawValue["uncertaintyReported"] as? Bool ?? false
+        self.sessionEndAlertPending = rawValue["sessionEndAlertPending"] as? Bool ?? false
+        self.sentAt = rawValue["sentAt"] as? Date ?? (type == .bolus ? startDate : nil)
+        self.writtenAt = rawValue["writtenAt"] as? Date
+        self.sequenceAtSend = rawValue["sequenceAtSend"] as? Int
+        self.sequencePatchId = rawValue["sequencePatchId"] as? Int
+        self.recordSequence = rawValue["recordSequence"] as? Int
+        self.answeredRecordTaken = rawValue["answeredRecordTaken"] as? Bool ?? false
+        self.recordsReadThrough = rawValue["recordsReadThrough"] as? Int
+        self.possibleRecord = rawValue["possibleRecord"] as? Int
+        self.priorSegmentStart = rawValue["priorSegmentStart"] as? Date
+        self.laterSegmentStart = rawValue["laterSegmentStart"] as? Date
+        self.shownRunningFrom = rawValue["shownRunningFrom"] as? Date
+        self.stopUnansweredAt = rawValue["stopUnansweredAt"] as? Date
+        self.basalBefore = rawValue["basalBefore"] as? Date
+        self.basalBeforeOnPatch = rawValue["basalBeforeOnPatch"] as? Date
+        self.firstSegmentUncertain = rawValue["firstSegmentUncertain"] as? Bool ?? false
     }
 
+    /// Read under the lock, so a stored dose is never half-way through a transition.
     public var rawValue: RawValue {
-        let state = snapshot
+        transition { encoded }
+    }
+
+    private var encoded: RawValue {
         var raw: RawValue = [:]
 
         raw["type"] = type.rawValue
         raw["value"] = value
         raw["startDate"] = startDate
         raw["estimatedEndDate"] = estimatedEndDate
-        raw["deliveredUnits"] = state.deliveredUnits
+        raw["deliveredUnits"] = self.deliveredUnits
         raw["insulinType"] = insulinType?.rawValue
         raw["automatic"] = automatic
         raw["decisionId"] = decisionId?.uuidString
-        raw["pumpStartTime"] = state.pumpStartTime
-        raw["finishReason"] = state.finishReason?.rawValue
-        raw["finishedAt"] = state.finishedAt
-        raw["observedEndDate"] = state.observedEndDate
-        raw["lastProgressAt"] = state.lastProgressAt
-        raw["lastProgressUnits"] = state.lastProgressUnits
-        if state.recordMatchDisabled {
+        raw["pumpStartTime"] = self.pumpStartTime
+        raw["finishReason"] = self.finishReason?.rawValue
+        raw["finishedAt"] = self.finishedAt
+        raw["observedEndDate"] = self.observedEndDate
+        raw["lastProgressAt"] = self.lastProgressAt
+        raw["lastProgressUnits"] = self.lastProgressUnits
+        if self.recordMatchDisabled {
             raw["recordMatchDisabled"] = true
         }
-        raw["statusDelivery"] = state.statusDelivery
-        raw["statusDeliveryReceivedAt"] = state.statusDeliveryReceivedAt
-        if !state.recordedParts.isEmpty {
-            raw["recordedParts"] = state.recordedParts.map(\.rawValue)
+        raw["statusDelivery"] = self.statusDelivery
+        raw["statusDeliveryReceivedAt"] = self.statusDeliveryReceivedAt
+        if !self.recordedParts.isEmpty {
+            raw["recordedParts"] = self.recordedParts.map(\.rawValue)
         }
-        if state.endedOpen {
+        if self.endedOpen {
             raw["endedOpen"] = true
         }
-        raw["endRecord"] = state.endRecord
-        raw["patchEndTime"] = state.patchEndTime
-        raw["endReadLastRecord"] = state.endReadLastRecord
-        raw["endReadPatchEnd"] = state.endReadPatchEnd
-        if state.endReadAwaitsRecord {
+        raw["endRecord"] = self.endRecord
+        raw["patchEndTime"] = self.patchEndTime
+        raw["endReadLastRecord"] = self.endReadLastRecord
+        raw["endReadPatchEnd"] = self.endReadPatchEnd
+        if self.endReadAwaitsRecord {
             raw["endReadAwaitsRecord"] = true
         }
-        raw["finalDeliveredUnits"] = state.finalDeliveredUnits
-        raw["finalEndDate"] = state.finalEndDate
-        raw["finalizedAt"] = state.finalizedAt
-        if state.confirmation != .confirmed {
-            raw["confirmation"] = state.confirmation.rawValue
+        raw["finalDeliveredUnits"] = self.finalDeliveredUnits
+        raw["finalEndDate"] = self.finalEndDate
+        raw["finalizedAt"] = self.finalizedAt
+        if self.confirmation != .confirmed {
+            raw["confirmation"] = self.confirmation.rawValue
         }
-        if state.uncertaintyReported {
+        if self.uncertaintyReported {
             raw["uncertaintyReported"] = true
         }
-        if state.sessionEndAlertPending {
+        if self.sessionEndAlertPending {
             raw["sessionEndAlertPending"] = true
         }
-        raw["sentAt"] = state.sentAt
-        raw["writtenAt"] = state.writtenAt
-        raw["sequenceAtSend"] = state.sequenceAtSend
-        raw["sequencePatchId"] = state.sequencePatchId
-        raw["recordSequence"] = state.recordSequence
-        if state.answeredRecordTaken {
+        raw["sentAt"] = self.sentAt
+        raw["writtenAt"] = self.writtenAt
+        raw["sequenceAtSend"] = self.sequenceAtSend
+        raw["sequencePatchId"] = self.sequencePatchId
+        raw["recordSequence"] = self.recordSequence
+        if self.answeredRecordTaken {
             raw["answeredRecordTaken"] = true
         }
-        raw["recordsReadThrough"] = state.recordsReadThrough
-        raw["possibleRecord"] = state.possibleRecord
-        raw["priorSegmentStart"] = state.priorSegmentStart
-        raw["laterSegmentStart"] = state.laterSegmentStart
-        raw["shownRunningFrom"] = state.shownRunningFrom
-        raw["stopUnansweredAt"] = state.stopUnansweredAt
-        raw["basalBefore"] = state.basalBefore
-        raw["basalBeforeOnPatch"] = state.basalBeforeOnPatch
-        if state.firstSegmentUncertain {
+        raw["recordsReadThrough"] = self.recordsReadThrough
+        raw["possibleRecord"] = self.possibleRecord
+        raw["priorSegmentStart"] = self.priorSegmentStart
+        raw["laterSegmentStart"] = self.laterSegmentStart
+        raw["shownRunningFrom"] = self.shownRunningFrom
+        raw["stopUnansweredAt"] = self.stopUnansweredAt
+        raw["basalBefore"] = self.basalBefore
+        raw["basalBeforeOnPatch"] = self.basalBeforeOnPatch
+        if self.firstSegmentUncertain {
             raw["firstSegmentUncertain"] = true
         }
 
@@ -402,12 +359,18 @@ public class UnfinalizedDose {
 
     // MARK: - Transitions
 
-    private func transition<Outcome>(_ change: (inout State) -> Outcome) -> Outcome {
-        var result: Outcome?
-        locked.mutate { state in
-            result = change(&state)
+    private func transition<Outcome>(_ change: () -> Outcome) -> Outcome {
+        lock.lock()
+        defer { lock.unlock() }
+        return change()
+    }
+
+    @discardableResult private func raiseDeliveredAfterEnd(to delivered: Double) -> Bool {
+        guard isFinished, !isFinalized, delivered > deliveredUnits else {
+            return false
         }
-        return result!
+        deliveredUnits = delivered
+        return true
     }
 
     func noteCommand(
@@ -419,164 +382,164 @@ public class UnfinalizedDose {
         basalBefore: Date? = nil,
         basalBeforeOnPatch: Date? = nil
     ) {
-        transition { state in
-            state.basalBeforeOnPatch = basalBeforeOnPatch
-            state.sentAt = sentAt
-            state.sentUptime = uptime
-            state.sequenceAtSend = sequence
-            state.sequencePatchId = patchId
-            state.priorSegmentStart = priorSegmentStart
-            state.basalBefore = basalBefore
+        transition {
+            self.basalBeforeOnPatch = basalBeforeOnPatch
+            self.sentAt = sentAt
+            self.sentUptime = uptime
+            self.sequenceAtSend = sequence
+            self.sequencePatchId = patchId
+            self.priorSegmentStart = priorSegmentStart
+            self.basalBefore = basalBefore
         }
     }
 
     func noteWritten(at: Date, uptime: TimeInterval?) {
-        transition { state in
-            state.writtenAt = at
-            state.writtenUptime = uptime
+        transition {
+            self.writtenAt = at
+            self.writtenUptime = uptime
         }
     }
 
     func noteAnswer(recordSequence: Int, pumpStartTime: Date? = nil) {
-        transition { state in
-            state.recordSequence = recordSequence
-            state.pumpStartTime = pumpStartTime
+        transition {
+            self.recordSequence = recordSequence
+            self.pumpStartTime = pumpStartTime
         }
     }
 
     func noteAnsweredRecordTaken() -> Bool {
-        transition { state in
-            guard type == .bolus, !state.isFinalized, !state.answeredRecordTaken else {
+        transition {
+            guard type == .bolus, !self.isFinalized, !self.answeredRecordTaken else {
                 return false
             }
-            state.answeredRecordTaken = true
+            self.answeredRecordTaken = true
             return true
         }
     }
 
     func noteRecordRead(_ sequence: Int) {
-        transition { state in
-            guard let sequenceAtSend = state.sequenceAtSend, sequence == (state.recordsReadThrough ?? sequenceAtSend) + 1 else {
+        transition {
+            guard let sequenceAtSend = self.sequenceAtSend, sequence == (self.recordsReadThrough ?? sequenceAtSend) + 1 else {
                 return
             }
-            state.recordsReadThrough = sequence
+            self.recordsReadThrough = sequence
         }
     }
 
     func notePossibleRecord(_ sequence: Int) {
-        transition { state in
-            state.possibleRecord = state.possibleRecord ?? sequence
+        transition {
+            self.possibleRecord = self.possibleRecord ?? sequence
         }
     }
 
     func noteLaterSegment(startingAt start: Date) {
-        transition { state in
-            state.laterSegmentStart = min(state.laterSegmentStart ?? start, start)
+        transition {
+            self.laterSegmentStart = min(self.laterSegmentStart ?? start, start)
         }
     }
 
     func noteShownRunning(from start: Date) {
-        transition { state in
-            state.shownRunningFrom = state.shownRunningFrom ?? start
+        transition {
+            self.shownRunningFrom = self.shownRunningFrom ?? start
         }
     }
 
     @discardableResult func setPumpStartTime(_ time: Date) -> Bool {
-        transition { state -> Bool in
-            guard !state.isFinished, state.pumpStartTime == nil else {
+        transition { () -> Bool in
+            guard !self.isFinished, self.pumpStartTime == nil else {
                 return false
             }
-            state.pumpStartTime = time
+            self.pumpStartTime = time
             return true
         }
     }
 
     func forgetPumpStartTime() {
-        transition { state in
+        transition {
             guard type != .tempBasal, type != .bolus else {
                 return
             }
-            state.pumpStartTime = nil
+            self.pumpStartTime = nil
         }
     }
 
     @discardableResult func disableRecordMatch() -> Bool {
-        transition { state -> Bool in
-            guard !state.isFinished, !state.recordMatchDisabled else {
+        transition { () -> Bool in
+            guard !self.isFinished, !self.recordMatchDisabled else {
                 return false
             }
-            state.recordMatchDisabled = true
+            self.recordMatchDisabled = true
             return true
         }
     }
 
     @discardableResult func markStopUnanswered(at time: Date) -> Bool {
-        transition { state -> Bool in
-            guard type == .tempBasal, !state.isFinished else {
+        transition { () -> Bool in
+            guard type == .tempBasal, !self.isFinished else {
                 return false
             }
-            state.stopUnansweredAt = time
+            self.stopUnansweredAt = time
             return true
         }
     }
 
     @discardableResult func clearStopUnanswered() -> Bool {
-        transition { state -> Bool in
-            guard state.stopUnansweredAt != nil else {
+        transition { () -> Bool in
+            guard self.stopUnansweredAt != nil else {
                 return false
             }
-            state.stopUnansweredAt = nil
+            self.stopUnansweredAt = nil
             return true
         }
     }
 
     @discardableResult func noteStatusDelivery(_ delivered: Double, receivedAt: Date) -> Bool {
-        transition { state -> Bool in
-            guard type == .tempBasal, !state.isFinished,
-                  state.statusDeliveryReceivedAt.map({ receivedAt > $0 }) ?? true
+        transition { () -> Bool in
+            guard type == .tempBasal, !self.isFinished,
+                  self.statusDeliveryReceivedAt.map({ receivedAt > $0 }) ?? true
             else {
                 return false
             }
-            state.statusDelivery = delivered
-            state.statusDeliveryReceivedAt = receivedAt
+            self.statusDelivery = delivered
+            self.statusDeliveryReceivedAt = receivedAt
             return true
         }
     }
 
     @discardableResult func keepRecordedPart(_ part: RecordedPart) -> Bool {
-        transition { state -> Bool in
-            guard type == .tempBasal, !state.isFinalized, !state.isFinished || state.endedOpen,
-                  !state.recordedParts.contains(where: { $0.sequence == part.sequence })
+        transition { () -> Bool in
+            guard type == .tempBasal, !self.isFinalized, !self.isFinished || self.endedOpen,
+                  !self.recordedParts.contains(where: { $0.sequence == part.sequence })
             else {
                 return false
             }
-            state.recordedParts.append(part)
+            self.recordedParts.append(part)
             return true
         }
     }
 
     func noteSessionEndAlertPending() {
-        transition { state in
-            state.sessionEndAlertPending = true
+        transition {
+            self.sessionEndAlertPending = true
         }
     }
 
     func takeSessionEndAlert() -> Bool {
-        transition { state -> Bool in
-            guard state.sessionEndAlertPending else {
+        transition { () -> Bool in
+            guard self.sessionEndAlertPending else {
                 return false
             }
-            state.sessionEndAlertPending = false
+            self.sessionEndAlertPending = false
             return true
         }
     }
 
     func noteUncertaintyReported() -> Bool {
-        transition { state -> Bool in
-            guard state.confirmation == .uncertain, !state.uncertaintyReported else {
+        transition { () -> Bool in
+            guard self.confirmation == .uncertain, !self.uncertaintyReported else {
                 return false
             }
-            state.uncertaintyReported = true
+            self.uncertaintyReported = true
             return true
         }
     }
@@ -586,22 +549,22 @@ public class UnfinalizedDose {
         at now: Date = Date.now,
         uptime: TimeInterval? = nil
     ) -> (taken: Bool, confirmed: Bool) {
-        transition { state -> (taken: Bool, confirmed: Bool) in
-            guard !state.isFinished else {
-                state.raiseAfterEnd(to: delivered)
+        transition { () -> (taken: Bool, confirmed: Bool) in
+            guard !self.isFinished else {
+                raiseDeliveredAfterEnd(to: delivered)
                 return (false, false)
             }
-            guard delivered >= state.deliveredUnits else {
+            guard delivered >= self.deliveredUnits else {
                 return (false, false)
             }
-            if delivered != state.lastProgressUnits {
-                state.lastProgressAt = now
-                state.lastProgressUnits = delivered
-                state.lastProgressUptime = uptime
+            if delivered != self.lastProgressUnits {
+                self.lastProgressAt = now
+                self.lastProgressUnits = delivered
+                self.lastProgressUptime = uptime
             }
-            state.deliveredUnits = delivered
-            let confirmed = state.confirmation != .confirmed
-            state.confirmation = .confirmed
+            self.deliveredUnits = delivered
+            let confirmed = self.confirmation != .confirmed
+            self.confirmation = .confirmed
             return (true, confirmed)
         }
     }
@@ -612,106 +575,106 @@ public class UnfinalizedDose {
         endedAt: Date?,
         at now: Date = Date.now
     ) -> Bool {
-        transition { state -> Bool in
-            guard !state.isFinished, !state.isFinalized else {
+        transition { () -> Bool in
+            guard !self.isFinished, !self.isFinalized else {
                 if let delivered {
-                    state.raiseAfterEnd(to: delivered)
+                    raiseDeliveredAfterEnd(to: delivered)
                 }
                 return false
             }
-            if let delivered, delivered > state.deliveredUnits {
-                state.deliveredUnits = delivered
+            if let delivered, delivered > self.deliveredUnits {
+                self.deliveredUnits = delivered
             }
-            state.finishReason = reason
-            state.finishedAt = now
-            state.observedEndDate = endedAt
+            self.finishReason = reason
+            self.finishedAt = now
+            self.observedEndDate = endedAt
             if reason == .completed, type == .bolus {
-                state.confirmation = .confirmed
+                self.confirmation = .confirmed
             }
             return true
         }
     }
 
     func markFirstSegmentUncertain() {
-        transition { state in
-            state.firstSegmentUncertain = true
+        transition {
+            self.firstSegmentUncertain = true
         }
     }
 
     func noteEndRecord(_ record: Int) {
-        transition { state in
-            guard !state.isFinished, !state.isFinalized else {
+        transition {
+            guard !self.isFinished, !self.isFinalized else {
                 return
             }
-            state.endRecord = record
+            self.endRecord = record
         }
     }
 
     @discardableResult func endOpen(at endedAt: Date, patchEnd: Date?, endRecord: Int?, at now: Date = Date.now) -> Bool {
-        transition { state -> Bool in
-            guard type == .tempBasal, !state.isFinished, !state.isFinalized else {
+        transition { () -> Bool in
+            guard type == .tempBasal, !self.isFinished, !self.isFinalized else {
                 return false
             }
-            state.finishReason = endedAt >= estimatedEndDate ? .completed : .cancelled
-            state.finishedAt = now
-            state.observedEndDate = endedAt
-            state.endedOpen = true
-            state.endRecord = endRecord
-            state.patchEndTime = patchEnd
+            self.finishReason = endedAt >= estimatedEndDate ? .completed : .cancelled
+            self.finishedAt = now
+            self.observedEndDate = endedAt
+            self.endedOpen = true
+            self.endRecord = endRecord
+            self.patchEndTime = patchEnd
             return true
         }
     }
 
     func noteEndRead(lastRecord: Int, patchEnd: Date?) {
-        transition { state in
-            guard type == .tempBasal, state.isFinished, !state.isFinalized, !state.endedOpen else {
+        transition {
+            guard type == .tempBasal, self.isFinished, !self.isFinalized, !self.endedOpen else {
                 return
             }
-            state.endReadLastRecord = lastRecord
-            state.endReadPatchEnd = patchEnd
-            state.endReadAwaitsRecord = false
+            self.endReadLastRecord = lastRecord
+            self.endReadPatchEnd = patchEnd
+            self.endReadAwaitsRecord = false
         }
     }
 
     func noteEndAwaitsRecord(patchEnd: Date?) {
-        transition { state in
-            guard type == .tempBasal, state.isFinished, !state.isFinalized, !state.endedOpen else {
+        transition {
+            guard type == .tempBasal, self.isFinished, !self.isFinalized, !self.endedOpen else {
                 return
             }
-            state.endReadLastRecord = nil
-            state.endReadPatchEnd = patchEnd
-            state.endReadAwaitsRecord = true
+            self.endReadLastRecord = nil
+            self.endReadPatchEnd = patchEnd
+            self.endReadAwaitsRecord = true
         }
     }
 
     @discardableResult func raiseAfterEnd(to delivered: Double) -> Bool {
-        transition { state -> Bool in
-            state.raiseAfterEnd(to: delivered)
+        transition { () -> Bool in
+            raiseDeliveredAfterEnd(to: delivered)
         }
     }
 
     @discardableResult func confirmAfterEnd(delivered: Double) -> Bool {
-        transition { state -> Bool in
-            guard state.isFinished, !state.isFinalized else {
+        transition { () -> Bool in
+            guard self.isFinished, !self.isFinalized else {
                 return false
             }
-            let raised = state.raiseAfterEnd(to: delivered)
-            let confirmed = state.confirmation != .confirmed
-            state.confirmation = .confirmed
+            let raised = raiseDeliveredAfterEnd(to: delivered)
+            let confirmed = self.confirmation != .confirmed
+            self.confirmation = .confirmed
             return raised || confirmed
         }
     }
 
     @discardableResult func finalize(deliveredUnits delivered: Double?, endDate: Date? = nil, at now: Date = Date.now) -> Bool {
-        transition { state -> Bool in
-            guard !state.isFinalized else {
+        transition { () -> Bool in
+            guard !self.isFinalized else {
                 return false
             }
-            let entry = closingEntry(of: state, deliveredUnits: delivered ?? fallbackAmount(of: state), endDate: endDate, now: now)
-            state.finalDeliveredUnits = entry.deliveredUnits
-            state.finalEndDate = entry.endDate
-            state.finalizedAt = now
-            state.recordedParts = []
+            let entry = closingEntry(deliveredUnits: delivered ?? fallbackDeliveredUnits, endDate: endDate, now: now)
+            self.finalDeliveredUnits = entry.deliveredUnits
+            self.finalEndDate = entry.endDate
+            self.finalizedAt = now
+            self.recordedParts = []
             return true
         }
     }
@@ -719,24 +682,20 @@ public class UnfinalizedDose {
     // MARK: - Reports
 
     public func toDoseEntry(isMutable: Bool = false, endDate: Date = Date.now) -> DoseEntry {
-        doseEntry(of: snapshot, isMutable: isMutable, endDate: endDate)
-    }
-
-    func doseEntry(of state: State, isMutable: Bool = false, endDate: Date = Date.now) -> DoseEntry {
         switch type {
         case .bolus:
-            guard state.isFinished else {
+            guard isFinished else {
                 return bolusDoseEntry(
                     isMutable: isMutable,
                     endDate: isMutable ? estimatedEndDate : endDate,
-                    deliveredUnits: isMutable ? nil : state.deliveredUnits
+                    deliveredUnits: isMutable ? nil : deliveredUnits
                 )
             }
 
-            let delivered: Double? = isMutable && countsInFull(state) ? nil : state.deliveredUnits
+            let delivered: Double? = isMutable && countsInFull ? nil : deliveredUnits
             return bolusDoseEntry(
                 isMutable: isMutable,
-                endDate: bolusEnd(of: state, delivered: delivered ?? value),
+                endDate: bolusEnd(delivered: delivered ?? value),
                 deliveredUnits: delivered
             )
 
@@ -752,8 +711,8 @@ public class UnfinalizedDose {
 
         case .tempBasal:
             let actualEndDate: Date
-            if state.isFinished {
-                actualEndDate = tempBasalEnd(of: state)
+            if isFinished {
+                actualEndDate = tempBasalEnd()
             } else if isMutable {
                 actualEndDate = estimatedEndDate
             } else {
@@ -781,32 +740,32 @@ public class UnfinalizedDose {
         }
     }
 
-    private func closingEntry(of state: State, deliveredUnits delivered: Double, endDate: Date?, now: Date) -> DoseEntry {
+    private func closingEntry(deliveredUnits delivered: Double, endDate: Date?, now: Date) -> DoseEntry {
         switch type {
         case .bolus:
-            return bolusDoseEntry(isMutable: false, endDate: bolusEnd(of: state, delivered: delivered, now: now), deliveredUnits: delivered)
+            return bolusDoseEntry(isMutable: false, endDate: bolusEnd(delivered: delivered, now: now), deliveredUnits: delivered)
 
         case .tempBasal:
-            let end = endDate.map { min(max($0, startDate), estimatedEndDate) } ?? tempBasalEnd(of: state, now: now)
+            let end = endDate.map { min(max($0, startDate), estimatedEndDate) } ?? tempBasalEnd(now: now)
             return tempBasalDoseEntry(isMutable: false, endDate: end, deliveredUnits: delivered)
 
         case .basal,
              .resume,
              .suspend:
-            return doseEntry(of: state)
+            return toDoseEntry()
         }
     }
 
-    private func fixedFinalEntry(of state: State) -> DoseEntry? {
-        guard let finalEndDate = state.finalEndDate else {
+    private var fixedFinalEntry: DoseEntry? {
+        guard let finalEndDate else {
             return nil
         }
 
         switch type {
         case .bolus:
-            return bolusDoseEntry(isMutable: false, endDate: finalEndDate, deliveredUnits: state.finalDeliveredUnits)
+            return bolusDoseEntry(isMutable: false, endDate: finalEndDate, deliveredUnits: finalDeliveredUnits)
         case .tempBasal:
-            return tempBasalDoseEntry(isMutable: false, endDate: finalEndDate, deliveredUnits: state.finalDeliveredUnits)
+            return tempBasalDoseEntry(isMutable: false, endDate: finalEndDate, deliveredUnits: finalDeliveredUnits)
         case .basal,
              .resume,
              .suspend:
@@ -815,24 +774,16 @@ public class UnfinalizedDose {
     }
 
     var finalEvent: NewPumpEvent? {
-        fixedFinalEvent(of: snapshot)
-    }
-
-    func fixedFinalEvent(of state: State) -> NewPumpEvent? {
-        fixedFinalEntry(of: state).flatMap { NewPumpEvent.finishedDose(self, entry: $0) }
+        fixedFinalEntry.flatMap { NewPumpEvent.finishedDose(self, entry: $0) }
     }
 
     var fallbackDeliveredUnits: Double {
-        fallbackAmount(of: snapshot)
-    }
-
-    func fallbackAmount(of state: State) -> Double {
         switch type {
         case .bolus:
-            return countsInFull(state) ? value : state.deliveredUnits
+            return countsInFull ? value : deliveredUnits
 
         case .tempBasal:
-            return tempBasalEstimate(of: state, restarted: false).units
+            return tempBasalEstimate(restarted: false).units
 
         case .basal,
              .resume,
@@ -846,12 +797,12 @@ public class UnfinalizedDose {
         case rateTimesDuration = "rate × duration"
     }
 
-    func tempBasalEstimate(of state: State, restarted: Bool, until: Date? = nil) -> (units: Double, source: TempBasalEstimateSource) {
-        let end = until.map { max(min($0, tempBasalEnd(of: state)), startDate) } ?? tempBasalEnd(of: state)
+    func tempBasalEstimate(restarted: Bool, until: Date? = nil) -> (units: Double, source: TempBasalEstimateSource) {
+        let end = until.map { max(min($0, tempBasalEnd()), startDate) } ?? tempBasalEnd()
         let rateTimesDuration = estimatedTempBasalDelivery(until: end)
 
-        guard !restarted, !state.recordMatchDisabled, let delivered = state.statusDelivery,
-              let receivedAt = state.statusDeliveryReceivedAt
+        guard !restarted, !recordMatchDisabled, let delivered = statusDelivery,
+              let receivedAt = statusDeliveryReceivedAt
         else {
             return (rateTimesDuration, .rateTimesDuration)
         }
@@ -861,46 +812,46 @@ public class UnfinalizedDose {
         return (((estimate / 0.05).rounded() * 0.05).rounded(toPlaces: 2), .status)
     }
 
-    func countsInFull(_ state: State) -> Bool {
+    var countsInFull: Bool {
         guard type == .bolus else {
             return false
         }
 
-        switch state.finishReason {
+        switch finishReason {
         case .completionNotSeen:
             return true
         case .cancelled,
              .interrupted:
-            return state.confirmation != .confirmed
+            return confirmation != .confirmed
         case .completed,
              .none:
             return false
         }
     }
 
-    func deliveryDeadline(of state: State) -> Date {
-        Self.deliveryDeadline(of: value, sentAt: state.sentAt ?? startDate)
+    var deliveryDeadline: Date {
+        Self.deliveryDeadline(of: value, sentAt: sentAt ?? startDate)
     }
 
     static func deliveryDeadline(of units: Double, sentAt: Date) -> Date {
         sentAt.addingTimeInterval(.minutes(units / deadlineBolusUnitsPerMinute) + deliveryGrace)
     }
 
-    private func bolusEnd(of state: State, delivered: Double, now: Date = Date.now) -> Date {
-        if let observedEndDate = state.observedEndDate {
+    private func bolusEnd(delivered: Double, now: Date = Date.now) -> Date {
+        if let observedEndDate {
             return observedEndDate
         }
 
-        let latest = state.finishedAt ?? now
-        let from = state.lastProgressAt ?? startDate
-        let remaining = max(0, delivered - (state.lastProgressUnits ?? 0))
+        let latest = finishedAt ?? now
+        let from = lastProgressAt ?? startDate
+        let remaining = max(0, delivered - (lastProgressUnits ?? 0))
         let end = from.addingTimeInterval(.minutes(remaining / Self.observedBolusUnitsPerMinute))
 
         return max(min(end, latest), startDate)
     }
 
-    func tempBasalEnd(of state: State, now: Date = Date.now) -> Date {
-        let ended = state.observedEndDate ?? state.finishedAt ?? now
+    func tempBasalEnd(now: Date = Date.now) -> Date {
+        let ended = observedEndDate ?? finishedAt ?? now
         return max(min(ended, estimatedEndDate), startDate)
     }
 

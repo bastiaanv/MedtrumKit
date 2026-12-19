@@ -43,9 +43,8 @@ extension MedtrumPumpManager {
                 bolusStallWatch = nil
                 return
             }
-            let running = dose.snapshot
-            guard usable, !running.isFinished, running.confirmation == .confirmed,
-                  !Self.statusPredatesCommand(of: running, receivedAt: status.receivedAt, receivedUptime: receivedUptime)
+            guard usable, !dose.isFinished, dose.confirmation == .confirmed,
+                  !Self.statusPredatesCommand(of: dose, receivedAt: status.receivedAt, receivedUptime: receivedUptime)
             else {
                 return
             }
@@ -76,8 +75,8 @@ extension MedtrumPumpManager {
                 return
             }
 
-            let lastStep = running.lastProgressUnits ?? running.deliveredUnits
-            let gap = receivedUptime - max(running.lastProgressUptime ?? watch.judgedFrom, watch.judgedFrom)
+            let lastStep = dose.lastProgressUnits ?? dose.deliveredUnits
+            let gap = receivedUptime - max(dose.lastProgressUptime ?? watch.judgedFrom, watch.judgedFrom)
             let closes = status.bolus.map { bolus in
                 bolus.completed ? !fullSync : RecordSyncer.steps(bolus.delivered) > RecordSyncer.steps(lastStep)
             } ?? false
@@ -128,9 +127,8 @@ extension MedtrumPumpManager {
             bolusStallWatch = nil
         }
 
-        let running = dose.snapshot
-        let elapsed = running.writtenUptime.map { receivedUptime - $0 } ??
-            receivedAt.timeIntervalSince(running.writtenAt ?? dose.startDate)
+        let elapsed = dose.writtenUptime.map { receivedUptime - $0 } ??
+            receivedAt.timeIntervalSince(dose.writtenAt ?? dose.startDate)
         let pace = elapsed > 0 ? (delivered / (elapsed / 60)).rounded(toPlaces: 2) : 0
         let stalled = watch?.stalled ?? isNotedStalled(dose)
         log.info(

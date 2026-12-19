@@ -6,8 +6,7 @@ public extension MedtrumPumpManager {
     internal static let shortestComputedDuration: TimeInterval = 1
 
     internal func stopBeforeCancel(of dose: UnfinalizedDose, patchEnd: Date, cancelSentAt: Date, logging: Bool = true) -> Date? {
-        let running = dose.snapshot
-        guard let pumpStartTime = running.pumpStartTime, !running.firstSegmentUncertain else {
+        guard let pumpStartTime = dose.pumpStartTime, !dose.firstSegmentUncertain else {
             return nil
         }
         let patchElapsed = max(0, patchEnd.timeIntervalSince(pumpStartTime))
@@ -59,8 +58,7 @@ public extension MedtrumPumpManager {
     }
 
     internal func patchTimePaired(with ourTime: Date, endOf dose: UnfinalizedDose, at patchTime: Date) -> Date? {
-        let running = dose.snapshot
-        guard dose.type == .tempBasal, let pumpStartTime = running.pumpStartTime, !running.firstSegmentUncertain,
+        guard dose.type == .tempBasal, let pumpStartTime = dose.pumpStartTime, !dose.firstSegmentUncertain,
               dose.startDate.addingTimeInterval(max(0, patchTime.timeIntervalSince(pumpStartTime))) == ourTime
         else {
             return nil
@@ -69,7 +67,7 @@ public extension MedtrumPumpManager {
     }
 
     internal static func statusPredatesCommand(
-        of dose: UnfinalizedDose.State,
+        of dose: UnfinalizedDose,
         receivedAt: Date,
         receivedUptime: TimeInterval
     ) -> Bool {
@@ -83,8 +81,7 @@ public extension MedtrumPumpManager {
     }
 
     internal func endOnOurClock(of dose: UnfinalizedDose, patchTime: Date, notAfter: Date) -> Date {
-        let running = dose.snapshot
-        guard dose.type == .tempBasal, let pumpStartTime = running.pumpStartTime, !running.firstSegmentUncertain else {
+        guard dose.type == .tempBasal, let pumpStartTime = dose.pumpStartTime, !dose.firstSegmentUncertain else {
             return patchTimeOnOurClock(patchTime, notBefore: dose.startDate, notAfter: notAfter)
         }
         let ended = dose.startDate.addingTimeInterval(max(0, patchTime.timeIntervalSince(pumpStartTime)))
@@ -96,11 +93,11 @@ public extension MedtrumPumpManager {
             return endOnOurClock(of: dose, patchTime: patchTime, notAfter: notAfter)
         }
         let earliest = Self.earliestAfter(dose)
-        let unconfirmed = state.unconfirmedTempBasal?.snapshot
+        let unconfirmed = state.unconfirmedTempBasal
         let anchor: (ours: Date, patch: Date)?
         if let basalBefore = unconfirmed?.basalBefore, let onPatch = unconfirmed?.basalBeforeOnPatch {
             anchor = (basalBefore, onPatch)
-        } else if let pumpStartTime = dose.snapshot.pumpStartTime {
+        } else if let pumpStartTime = dose.pumpStartTime {
             anchor = (dose.startDate, pumpStartTime)
         } else {
             anchor = nil

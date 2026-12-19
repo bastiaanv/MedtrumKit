@@ -357,10 +357,10 @@ final class ManagerRecordLifecycleTests: MedtrumManagerTestCase {
 
         let restoredUncertain = try XCTUnwrap(UnfinalizedDose(rawValue: try roundTripped(uncertain.rawValue)))
         XCTAssertEqual(restoredUncertain.confirmation, .uncertain)
-        XCTAssertTrue(restoredUncertain.snapshot.uncertaintyReported)
-        XCTAssertNil(restoredUncertain.snapshot.sentUptime, "the monotonic clock of another run is not kept")
-        XCTAssertEqual(restoredUncertain.snapshot.recordsReadThrough, 824)
-        XCTAssertEqual(restoredUncertain.snapshot.possibleRecord, 824)
+        XCTAssertTrue(restoredUncertain.uncertaintyReported)
+        XCTAssertNil(restoredUncertain.sentUptime, "the monotonic clock of another run is not kept")
+        XCTAssertEqual(restoredUncertain.recordsReadThrough, 824)
+        XCTAssertEqual(restoredUncertain.possibleRecord, 824)
 
         let state = activePatchState(patchId: 236, scheduledRate: 0.6, sequence: 122, reservoir: 100)
         state.mutateAwaitingRecord { $0 = [uncertain, bolus] }
@@ -471,8 +471,8 @@ final class ManagerRecordLifecycleTests: MedtrumManagerTestCase {
         XCTAssertFalse(running.isFinished)
         XCTAssertNil(running.recordSequence)
         XCTAssertEqual(running.sentAt, t0, "dated as its answer came: sent then, as far as its record is matched")
-        XCTAssertNil(running.snapshot.recordsReadThrough)
-        XCTAssertNil(running.snapshot.possibleRecord)
+        XCTAssertNil(running.recordsReadThrough)
+        XCTAssertNil(running.possibleRecord)
         XCTAssertEqual(state.basalDose.type, .tempBasal)
         XCTAssertEqual(state.basalDose.pumpStartTime, t0.addingTimeInterval(-590))
         XCTAssertEqual(state.awaitingRecord.count, 0)
@@ -497,7 +497,7 @@ final class ManagerRecordLifecycleTests: MedtrumManagerTestCase {
         XCTAssertNil(saved["pendingBolus"])
 
         XCTAssertEqual(
-            running.deliveryDeadline(of: running.snapshot),
+            running.deliveryDeadline,
             t0.addingTimeInterval(3 * Self.minute + UnfinalizedDose.deliveryGrace)
         )
     }

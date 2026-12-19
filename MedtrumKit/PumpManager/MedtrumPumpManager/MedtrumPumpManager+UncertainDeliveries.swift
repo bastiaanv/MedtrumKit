@@ -36,7 +36,6 @@ public extension MedtrumPumpManager {
 
     internal func settleUncertainDeliveries(of dose: UnfinalizedDose, _ outcome: UncertainDelivery.Outcome) {
         let key = UncertainDelivery.DoseKey(dose)
-        let final = dose.snapshot
         let settledAt = now()
         state.mutateUncertainDeliveries { deliveries in
             for index in deliveries.indices where !deliveries[index].isSettled && deliveries[index].isOf(key) {
@@ -44,8 +43,8 @@ public extension MedtrumPumpManager {
                 deliveries[index].settledAt = settledAt
                 switch outcome {
                 case .byRecord, .byEstimate:
-                    deliveries[index].delivered = final.finalDeliveredUnits
-                    deliveries[index].record = outcome == .byRecord && dose.type == .bolus ? final.recordSequence : nil
+                    deliveries[index].delivered = dose.finalDeliveredUnits
+                    deliveries[index].record = outcome == .byRecord && dose.type == .bolus ? dose.recordSequence : nil
                 case .neverRan:
                     deliveries[index].delivered = 0
                 case .notConfirmed, .final, .untracked, .notCounted:

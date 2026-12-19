@@ -68,7 +68,7 @@ extension ManagerBolusScenarioTests {
         XCTAssertEqual(running.value, 0.3)
         XCTAssertEqual(running.startDate, pending.sentAt)
         XCTAssertEqual(running.sentAt, pending.sentAt)
-        XCTAssertEqual(running.snapshot.sequenceAtSend, 823)
+        XCTAssertEqual(running.sequenceAtSend, 823)
         XCTAssertNil(running.recordSequence)
         XCTAssertEqual(pumpManager.state.bolusState, .inProgress)
         XCTAssertTrue(pumpManager.status.deliveryIsUncertain)

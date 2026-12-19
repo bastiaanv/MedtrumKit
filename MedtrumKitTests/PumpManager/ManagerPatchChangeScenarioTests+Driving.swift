@@ -37,7 +37,7 @@ extension ManagerPatchChangeScenarioTests {
         XCTAssertNil(pumpManager.state.bolusDose, "not running", file: file, line: line)
         let left = pumpManager.state.awaitingRecord.filter { $0.type == .bolus }
         XCTAssertEqual(left.count, 1, file: file, line: line)
-        XCTAssertEqual(left.first?.snapshot.finalDeliveredUnits ?? 0, units, accuracy: 0.001, "final in full", file: file, line: line)
+        XCTAssertEqual(left.first?.finalDeliveredUnits ?? 0, units, accuracy: 0.001, "final in full", file: file, line: line)
         XCTAssertEqual(countedAtSessionEndAlerts, 0, "no host yet", file: file, line: line)
 
         let activatedAt = Self.patchSecond(Date.now.addingTimeInterval(-Self.minute))
