@@ -309,7 +309,7 @@ extension ManagerPatchChangeScenarioTests {
         settle()
 
         try restart(from: atForce.value)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finalDeliveredUnits ?? 0, 1.5, accuracy: 0.001)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finalDeliveredUnits ?? 0, 1.5, accuracy: 0.001)
         let takenOver = pumpManager.state.rawValue
         XCTAssertNil(takenOver["pendingBolus"])
 

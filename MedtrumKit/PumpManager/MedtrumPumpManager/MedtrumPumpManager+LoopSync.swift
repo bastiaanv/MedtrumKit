@@ -151,7 +151,6 @@ public extension MedtrumPumpManager {
         guard let doseEntry = state.bolusDose else {
             return false
         }
-        let running = doseEntry.snapshot
-        return !running.isFinished && now() >= doseEntry.deliveryDeadline(of: running)
+        return !doseEntry.isFinished && now() >= doseEntry.deliveryDeadline
     }
 }

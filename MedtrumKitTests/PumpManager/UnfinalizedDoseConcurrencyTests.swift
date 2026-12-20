@@ -25,18 +25,13 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         let finishes = Locked(0)
 
         DispatchQueue.concurrentPerform(iterations: 3000) { index in
-            switch index % 3 {
+            switch index % 2 {
             case 0 where index == 1500:
                 if dose.finish(.completed, deliveredUnits: completed, endedAt: t0.addingTimeInterval(100)) {
                     finishes.mutate { $0 += 1 }
                 }
             case 0:
                 dose.updateProgress(delivered: Double(index % 39) * 0.05, at: t0.addingTimeInterval(Double(index) / 100))
-            case 1:
-                let snapshot = dose.snapshot
-                if snapshot.isFinished, snapshot.deliveredUnits != completed {
-                    inconsistent.mutate { $0 += 1 }
-                }
             default:
                 let raw = dose.rawValue
                 if raw["finishedAt"] != nil, raw["deliveredUnits"] as? Double != completed {
@@ -48,11 +43,10 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         XCTAssertEqual(finishes.value, 1)
         XCTAssertEqual(inconsistent.value, 0, "a finished dose was seen with an amount from before it finished")
 
-        let snapshot = dose.snapshot
-        XCTAssertTrue(snapshot.isFinished)
-        XCTAssertEqual(snapshot.finishReason, .completed)
-        XCTAssertEqual(snapshot.deliveredUnits, completed)
-        XCTAssertEqual(snapshot.observedEndDate, t0.addingTimeInterval(100))
+        XCTAssertTrue(dose.isFinished)
+        XCTAssertEqual(dose.finishReason, .completed)
+        XCTAssertEqual(dose.deliveredUnits, completed)
+        XCTAssertEqual(dose.observedEndDate, t0.addingTimeInterval(100))
     }
 
     func testProgressAfterTheEndNeverLowersTheAmount() {
@@ -62,10 +56,9 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
 
         XCTAssertFalse(dose.updateProgress(delivered: 1.3, at: t0.addingTimeInterval(90)).taken)
 
-        let snapshot = dose.snapshot
-        XCTAssertEqual(snapshot.deliveredUnits, 1.5)
-        XCTAssertEqual(snapshot.lastProgressUnits, 1.2)
-        XCTAssertEqual(snapshot.lastProgressAt, t0.addingTimeInterval(60))
+        XCTAssertEqual(dose.deliveredUnits, 1.5)
+        XCTAssertEqual(dose.lastProgressUnits, 1.2)
+        XCTAssertEqual(dose.lastProgressAt, t0.addingTimeInterval(60))
     }
 
     func testProgressAfterACancelRaisesTheAmountUntilTheFinal() {
@@ -76,20 +69,18 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         XCTAssertFalse(dose.updateProgress(delivered: 0.75, at: t0.addingTimeInterval(47)).taken)
         XCTAssertFalse(dose.updateProgress(delivered: 0.6, at: t0.addingTimeInterval(48)).taken)
 
-        var snapshot = dose.snapshot
-        XCTAssertEqual(snapshot.deliveredUnits, 0.75)
-        XCTAssertEqual(snapshot.lastProgressUnits, 0.7)
-        XCTAssertEqual(snapshot.lastProgressAt, t0.addingTimeInterval(40))
-        XCTAssertEqual(snapshot.finishReason, .cancelled)
-        XCTAssertEqual(snapshot.observedEndDate, t0.addingTimeInterval(45))
-        XCTAssertEqual(snapshot.finishedAt, t0.addingTimeInterval(46))
+        XCTAssertEqual(dose.deliveredUnits, 0.75)
+        XCTAssertEqual(dose.lastProgressUnits, 0.7)
+        XCTAssertEqual(dose.lastProgressAt, t0.addingTimeInterval(40))
+        XCTAssertEqual(dose.finishReason, .cancelled)
+        XCTAssertEqual(dose.observedEndDate, t0.addingTimeInterval(45))
+        XCTAssertEqual(dose.finishedAt, t0.addingTimeInterval(46))
         XCTAssertEqual(dose.fallbackDeliveredUnits, 0.75)
 
         XCTAssertTrue(dose.finalize(deliveredUnits: nil))
         XCTAssertFalse(dose.updateProgress(delivered: 0.8, at: t0.addingTimeInterval(49)).taken)
-        snapshot = dose.snapshot
-        XCTAssertEqual(snapshot.deliveredUnits, 0.75)
-        XCTAssertEqual(snapshot.finalDeliveredUnits, 0.75)
+        XCTAssertEqual(dose.deliveredUnits, 0.75)
+        XCTAssertEqual(dose.finalDeliveredUnits, 0.75)
     }
 
     // MARK: - Ending
@@ -118,10 +109,9 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
 
         XCTAssertTrue(dose.finish(.completed, deliveredUnits: 0.3, endedAt: t0.addingTimeInterval(100)))
 
-        let snapshot = dose.snapshot
-        XCTAssertEqual(snapshot.finishReason, .completed)
-        XCTAssertEqual(snapshot.deliveredUnits, 1.5)
-        XCTAssertEqual(snapshot.observedEndDate, t0.addingTimeInterval(100))
+        XCTAssertEqual(dose.finishReason, .completed)
+        XCTAssertEqual(dose.deliveredUnits, 1.5)
+        XCTAssertEqual(dose.observedEndDate, t0.addingTimeInterval(100))
         XCTAssertEqual(dose.fallbackDeliveredUnits, 1.5)
 
         XCTAssertTrue(dose.finalize(deliveredUnits: 0.3))
@@ -138,11 +128,10 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
 
         XCTAssertFalse(dose.finish(.completed, deliveredUnits: 0.8, endedAt: t0.addingTimeInterval(120)))
 
-        let snapshot = dose.snapshot
-        XCTAssertEqual(snapshot.finishReason, .cancelled)
-        XCTAssertEqual(snapshot.deliveredUnits, 0.8)
-        XCTAssertEqual(snapshot.observedEndDate, t0.addingTimeInterval(45))
-        XCTAssertEqual(snapshot.finishedAt, t0.addingTimeInterval(46))
+        XCTAssertEqual(dose.finishReason, .cancelled)
+        XCTAssertEqual(dose.deliveredUnits, 0.8)
+        XCTAssertEqual(dose.observedEndDate, t0.addingTimeInterval(45))
+        XCTAssertEqual(dose.finishedAt, t0.addingTimeInterval(46))
         XCTAssertEqual(dose.fallbackDeliveredUnits, 0.8)
     }
 
@@ -273,15 +262,15 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         reporter.update()
 
         XCTAssertFalse(dose.updateProgress(delivered: 0.7, at: t0.addingTimeInterval(41)).taken)
-        XCTAssertEqual(dose.snapshot.lastProgressUnits, 0.8)
-        XCTAssertEqual(dose.snapshot.lastProgressAt, t0.addingTimeInterval(40))
+        XCTAssertEqual(dose.lastProgressUnits, 0.8)
+        XCTAssertEqual(dose.lastProgressAt, t0.addingTimeInterval(40))
 
         dose.finish(.cancelled, endedAt: t0.addingTimeInterval(45))
         reporter.update()
         XCTAssertEqual(reporter.progress.deliveredUnits, 0.8)
 
         XCTAssertTrue(dose.finalize(deliveredUnits: nil))
-        XCTAssertEqual(dose.snapshot.finalDeliveredUnits, 0.8)
+        XCTAssertEqual(dose.finalDeliveredUnits, 0.8)
     }
 
     // MARK: - Persistence
@@ -310,7 +299,7 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         }
 
         func estimate(_ dose: UnfinalizedDose, restarted: Bool = false) -> (Double, UnfinalizedDose.TempBasalEstimateSource) {
-            let estimate = dose.tempBasalEstimate(of: dose.snapshot, restarted: restarted)
+            let estimate = dose.tempBasalEstimate(restarted: restarted)
             return (estimate.units, estimate.source)
         }
 
@@ -331,20 +320,20 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         XCTAssertFalse(dose.noteStatusDelivery(0.05, receivedAt: t0.addingTimeInterval(.minutes(5))))
         dose.finish(.cancelled, endedAt: t0.addingTimeInterval(.minutes(20)), at: t0.addingTimeInterval(.minutes(20)))
         XCTAssertFalse(dose.noteStatusDelivery(0.3, receivedAt: t0.addingTimeInterval(.minutes(20))))
-        XCTAssertEqual(dose.snapshot.statusDelivery, 0.1)
+        XCTAssertEqual(dose.statusDelivery, 0.1)
 
         let data = try PropertyListSerialization.data(fromPropertyList: dose.rawValue, format: .binary, options: 0)
         let decoded = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? UnfinalizedDose.RawValue)
         let restored = try XCTUnwrap(UnfinalizedDose(rawValue: decoded))
-        XCTAssertEqual(restored.snapshot.statusDelivery, 0.1)
-        XCTAssertEqual(restored.snapshot.statusDeliveryReceivedAt, t0.addingTimeInterval(.minutes(10)))
+        XCTAssertEqual(restored.statusDelivery, 0.1)
+        XCTAssertEqual(restored.statusDeliveryReceivedAt, t0.addingTimeInterval(.minutes(10)))
 
         var older = decoded
         older["statusDelivery"] = nil
         older["statusDeliveryReceivedAt"] = nil
         let restoredOlder = try XCTUnwrap(UnfinalizedDose(rawValue: older))
-        XCTAssertNil(restoredOlder.snapshot.statusDelivery)
-        XCTAssertNil(restoredOlder.snapshot.statusDeliveryReceivedAt)
+        XCTAssertNil(restoredOlder.statusDelivery)
+        XCTAssertNil(restoredOlder.statusDeliveryReceivedAt)
     }
 
     func testEveryFieldSurvivesARoundTripUnderTheSameKeys() throws {
@@ -408,27 +397,27 @@ final class UnfinalizedDoseConcurrencyTests: XCTestCase {
         XCTAssertTrue(tempBasal.keepRecordedPart(first))
         XCTAssertFalse(tempBasal.keepRecordedPart(first), "once")
         XCTAssertTrue(tempBasal.keepRecordedPart(second))
-        XCTAssertEqual(tempBasal.snapshot.recordedParts, [first, second])
+        XCTAssertEqual(tempBasal.recordedParts, [first, second])
 
         let data = try PropertyListSerialization.data(fromPropertyList: tempBasal.rawValue, format: .binary, options: 0)
         let decoded = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? UnfinalizedDose.RawValue)
-        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: decoded)).snapshot.recordedParts, [first, second])
+        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: decoded)).recordedParts, [first, second])
 
         var garbled = decoded
         var parts = try XCTUnwrap(decoded["recordedParts"] as? [[String: Any]])
         parts[0]["end"] = "not a date"
         garbled["recordedParts"] = parts
-        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: garbled)).snapshot.recordedParts, [second])
+        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: garbled)).recordedParts, [second])
 
         var older = decoded
         older["recordedParts"] = nil
-        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: older)).snapshot.recordedParts, [])
+        XCTAssertEqual(try XCTUnwrap(UnfinalizedDose(rawValue: older)).recordedParts, [])
 
         tempBasal.finish(.cancelled, endedAt: t0.addingTimeInterval(897), at: t0.addingTimeInterval(900))
         let third = UnfinalizedDose.RecordedPart(sequence: 950, patchId: 236, start: t0, end: t0, delivered: 0)
         XCTAssertFalse(tempBasal.keepRecordedPart(third), "only while it runs")
         XCTAssertTrue(tempBasal.finalize(deliveredUnits: 0.1, endDate: t0.addingTimeInterval(897), at: t0.addingTimeInterval(901)))
-        XCTAssertEqual(tempBasal.snapshot.recordedParts, [])
+        XCTAssertEqual(tempBasal.recordedParts, [])
         XCTAssertNil(tempBasal.rawValue["recordedParts"])
     }
 }

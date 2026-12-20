@@ -357,7 +357,7 @@ enum StateSyncer {
             }
 
             if dose.type == .tempBasal, MedtrumPumpManager.statusPredatesCommand(
-                of: dose.snapshot, receivedAt: receivedAt, receivedUptime: receivedUptime
+                of: dose, receivedAt: receivedAt, receivedUptime: receivedUptime
             ) {
                 logger.warning("Status received at \(receivedAt) shows a suspend, from before the temp basal of \(dose.startDate)")
                 return nil
@@ -410,8 +410,7 @@ enum StateSyncer {
 
             switch dose.type {
             case .tempBasal:
-                let running = dose.snapshot
-                if MedtrumPumpManager.statusPredatesCommand(of: running, receivedAt: receivedAt, receivedUptime: receivedUptime) {
+                if MedtrumPumpManager.statusPredatesCommand(of: dose, receivedAt: receivedAt, receivedUptime: receivedUptime) {
                     logger.warning(
                         "Status received at \(receivedAt) shows the scheduled basal, from before the command of the temp " +
                             "basal of \(dose.startDate) went out: not ending it"
@@ -428,7 +427,7 @@ enum StateSyncer {
                     return nil
                 }
 
-                if let pumpStartTime = running.pumpStartTime, basal.startTime <= pumpStartTime {
+                if let pumpStartTime = dose.pumpStartTime, basal.startTime <= pumpStartTime {
                     logger.warning(
                         "Status shows the scheduled basal since \(basal.startTime), no later than the temp basal of " +
                             "\(dose.startDate) started (\(pumpStartTime)): not ending it"

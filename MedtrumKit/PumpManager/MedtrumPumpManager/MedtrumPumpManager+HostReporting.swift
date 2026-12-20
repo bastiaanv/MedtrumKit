@@ -63,12 +63,11 @@ public extension MedtrumPumpManager {
 
     internal func runningTempBasal() -> [NewPumpEvent] {
         let dose = state.basalDose
-        let running = dose.snapshot
-        guard dose.type == .tempBasal, !running.isFinished else {
+        guard dose.type == .tempBasal, !dose.isFinished else {
             return []
         }
 
-        return [NewPumpEvent.tempBasal(dose: dose.doseEntry(of: running, isMutable: true))]
+        return [NewPumpEvent.tempBasal(dose: dose.toDoseEntry(isMutable: true))]
     }
 
     internal func finalizedTempBasal(endedAt: Date) -> [NewPumpEvent] {
@@ -136,8 +135,7 @@ public extension MedtrumPumpManager {
         }
         var fromLastRun: [NewPumpEvent] = []
         let unread = state.awaitingRecord.filter { dose in
-            let snapshot = dose.snapshot
-            return dose.type == .tempBasal && !snapshot.isFinalized && !snapshot.endedOpen
+            return dose.type == .tempBasal && !dose.isFinalized && !dose.endedOpen
         }.sorted { $0.startDate < $1.startDate }
         for dose in unread {
             if let final = estimateFinal(dose, because: "it was saved waiting on its record") {
@@ -160,9 +158,9 @@ public extension MedtrumPumpManager {
         }
         heldInFlight += held.filter { dose in !heldInFlight.contains { $0 === dose } }
         events = fromLastRun + heldBefore.map(\.event) + events
-        let snapshots = state.awaitingRecord.map { (dose: $0, snapshot: $0.snapshot) }
-        let finals = snapshots.filter(\.snapshot.isFinalized).map(\.dose)
-        let finalEvents = snapshots.compactMap { $0.dose.fixedFinalEvent(of: $0.snapshot) }
+        let awaiting = state.awaitingRecord
+        let finals = awaiting.filter(\.isFinalized)
+        let finalEvents = finals.compactMap(\.finalEvent)
         let finalized = Set(finalEvents.map(\.raw)).union(finalizedIdentities.keys)
 
         events = events.filter { event in
@@ -186,16 +184,15 @@ public extension MedtrumPumpManager {
 
         if replacePendingEvents {
             if let bolusDose = state.bolusDose {
-                let bolus = bolusDose.snapshot
-                if !bolus.isFinished {
-                    appendIfMissing(NewPumpEvent.bolus(dose: bolusDose.doseEntry(of: bolus, isMutable: true)))
+                if !bolusDose.isFinished {
+                    appendIfMissing(NewPumpEvent.bolus(dose: bolusDose.toDoseEntry(isMutable: true)))
                 }
             }
 
             runningTempBasal().forEach(appendIfMissing)
 
-            for (dose, snapshot) in snapshots where !snapshot.isFinalized {
-                if let event = NewPumpEvent.finishedDose(dose, entry: dose.doseEntry(of: snapshot, isMutable: true)) {
+            for dose in awaiting where !dose.isFinalized {
+                if let event = NewPumpEvent.finishedDose(dose, entry: dose.toDoseEntry(isMutable: true)) {
                     appendIfMissing(event)
                 }
             }
@@ -254,9 +251,8 @@ public extension MedtrumPumpManager {
     ) -> [NewPumpEvent] {
         doseReportLock.withLock { () -> [NewPumpEvent] in
             let endedNow = dose.finish(reason, deliveredUnits: deliveredUnits, endedAt: endedAt, at: now())
-            let ended = dose.snapshot
 
-            guard !ended.isFinalized else {
+            guard !dose.isFinalized else {
                 log.warning("The \(dose.type.rawValue) of \(dose.startDate) is finalized already, not awaiting its record")
                 return []
             }
@@ -264,13 +260,13 @@ public extension MedtrumPumpManager {
             if endedNow {
                 log.info(
                     "\(dose.type.rawValue) of \(dose.startDate) \(reason.rawValue), awaiting its record - " +
-                        "delivered \(ended.deliveredUnits) U, ended \(endedAt.map { "\($0)" } ?? "unseen"), " +
-                        "record \(ended.recordSequence.map { "#\($0)" } ?? "-"), patch start \(ended.pumpStartTime.map { "\($0)" } ?? "-")"
+                        "delivered \(dose.deliveredUnits) U, ended \(endedAt.map { "\($0)" } ?? "unseen"), " +
+                        "record \(dose.recordSequence.map { "#\($0)" } ?? "-"), patch start \(dose.pumpStartTime.map { "\($0)" } ?? "-")"
                 )
             } else {
                 log.info(
                     "\(dose.type.rawValue) of \(dose.startDate) \(reason.rawValue), but it ended already " +
-                        "(\(ended.finishReason?.rawValue ?? "-")) - keeping that end, delivered \(ended.deliveredUnits) U"
+                        "(\(dose.finishReason?.rawValue ?? "-")) - keeping that end, delivered \(dose.deliveredUnits) U"
                 )
             }
 
@@ -281,7 +277,7 @@ public extension MedtrumPumpManager {
                 doses.append(dose)
             }
 
-            return NewPumpEvent.finishedDose(dose, entry: dose.doseEntry(of: ended, isMutable: true)).map { [$0] } ?? []
+            return NewPumpEvent.finishedDose(dose, entry: dose.toDoseEntry(isMutable: true)).map { [$0] } ?? []
         }
     }
 
@@ -309,23 +305,22 @@ public extension MedtrumPumpManager {
         settleUncertainDeliveries(of: dose, outcome)
 
         if dose.type == .bolus {
-            let final = dose.snapshot
-            if Self.isReleasedDriversBolus(dose, final) {
+            if Self.isReleasedDriversBolus(dose) {
                 state.releasedBolusBacklogRecord = nil
             }
             if !atSessionEnd {
                 let taken = settlePossibleBolusRecords(after: dose, outcome)
-                if outcome == .byEstimate, let sentAt = final.sentAt {
+                if outcome == .byEstimate, let sentAt = dose.sentAt {
                     state.bolusesFinalWithoutRecord = Array(
                         (state.bolusesFinalWithoutRecord + [
                             BolusFinalWithoutRecord(
                                 units: dose.value,
-                                delivered: final.finalDeliveredUnits ?? dose.value,
+                                delivered: dose.finalDeliveredUnits ?? dose.value,
                                 sentAt: sentAt,
-                                pumpStartTime: final.pumpStartTime,
-                                recordSequence: final.recordSequence,
+                                pumpStartTime: dose.pumpStartTime,
+                                recordSequence: dose.recordSequence,
                                 taken: taken,
-                                datedByItsAnswer: Self.isReleasedDriversBolus(dose, final)
+                                datedByItsAnswer: Self.isReleasedDriversBolus(dose)
                             )
                         ]).suffix(Self.bolusesFinalWithoutRecordKept)
                     )
@@ -379,11 +374,10 @@ public extension MedtrumPumpManager {
     }
 
     internal static func isUnconfirmedFinalExpired(_ dose: UnfinalizedDose, now: Date = Date.now) -> Bool {
-        let final = dose.snapshot
-        guard let endDate = final.finalEndDate else {
+        guard let endDate = dose.finalEndDate else {
             return false
         }
-        return now.timeIntervalSince(final.finalizedAt ?? endDate) > unconfirmedFinalMaximumAge
+        return now.timeIntervalSince(dose.finalizedAt ?? endDate) > unconfirmedFinalMaximumAge
     }
 
     private func dropExpiredFinals() {

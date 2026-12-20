@@ -205,7 +205,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
 
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
         XCTAssertNil(pumpManager.state.bolusDose, "past its deadline: over, its end unseen")
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completionNotSeen)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completionNotSeen)
         XCTAssertEqual(uncertainDeliveryErrors, 0, "its record is still to be read")
         XCTAssertTrue(uncertain.isEmpty)
 
@@ -289,11 +289,11 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         syncRecords()
         XCTAssertFalse(link.writtenCommands.contains(CommandType.GET_RECORD))
 
-        let deadline = running.deliveryDeadline(of: running.snapshot)
+        let deadline = running.deliveryDeadline
         advanceClock(by: deadline.timeIntervalSince(pumpManager.now()) + 1)
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
         XCTAssertNil(pumpManager.state.bolusDose)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completionNotSeen)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completionNotSeen)
         XCTAssertEqual(uncertainDeliveryErrors, 0, "its record is still to be read")
         XCTAssertTrue(uncertain.isEmpty)
 
@@ -358,7 +358,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         XCTAssertEqual(running.confirmation, .confirmed)
         XCTAssertFalse(running.isFinished)
         XCTAssertEqual(running.sentAt, bolusStart, "dated as its answer came: sent then, as far as its record is matched")
-        XCTAssertNil(running.snapshot.sequenceAtSend)
+        XCTAssertNil(running.sequenceAtSend)
         XCTAssertNil(running.recordSequence)
         XCTAssertEqual(state.basalDose.type, .tempBasal)
         XCTAssertNil(state.basalDose.pumpStartTime)
@@ -494,7 +494,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         let bolusStart = t0.addingTimeInterval(-10 * Self.minute)
         let scheduleStart = makeManagerWithReleasedBolus(1.0, since: bolusStart, at: t0)
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completionNotSeen)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completionNotSeen)
 
         let lostAnswer = try sendLostAnswerBolus(1.0, completingWithRecord: Self.firstStatusRecord + 1)
 
@@ -527,11 +527,11 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         link.notify(Self.status(bolus: (completed: true, delivered: 1.0), storage: Self.firstStatusRecord))
         settle()
         XCTAssertEqual(pumpManager.state.sessionStartSequence, Self.firstStatusRecord)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completed)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completed)
 
         let lostAnswer = try sendLostAnswerBolus(1.0, completingWithRecord: Self.firstStatusRecord + 1)
         let waiting = try XCTUnwrap(pumpManager.state.awaitingRecord.first { $0.startDate == bolusStart })
-        XCTAssertLessThan(lostAnswer.sentAt.addingTimeInterval(1), waiting.deliveryDeadline(of: waiting.snapshot))
+        XCTAssertLessThan(lostAnswer.sentAt.addingTimeInterval(1), waiting.deliveryDeadline)
 
         let own = Self.firstStatusRecord
         let lostAnswersRecord = Self.firstStatusRecord + 1
@@ -652,10 +652,10 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         deliverFirstStatus(bolus: (completed: false, delivered: 0.6), scheduleStart: scheduleStart)
 
         let running = try XCTUnwrap(pumpManager.state.bolusDose)
-        advanceClock(by: running.deliveryDeadline(of: running.snapshot).timeIntervalSince(pumpManager.now()) + 1)
+        advanceClock(by: running.deliveryDeadline.timeIntervalSince(pumpManager.now()) + 1)
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
         XCTAssertNil(pumpManager.state.bolusDose)
-        let ended = try XCTUnwrap(pumpManager.state.awaitingRecord.first).snapshot
+        let ended = try XCTUnwrap(pumpManager.state.awaitingRecord.first)
         XCTAssertEqual(ended.finishReason, .completionNotSeen)
         XCTAssertNotNil(ended.lastProgressAt)
 
@@ -694,7 +694,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         let bolusStart = t0.addingTimeInterval(-10 * Self.minute)
         let scheduleStart = makeManagerWithReleasedBolus(1.0, since: bolusStart, at: t0)
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completionNotSeen)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completionNotSeen)
 
         let own = Self.firstStatusRecord - 1
         let past = Self.firstStatusRecord + 1
@@ -726,7 +726,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         let bolusStart = t0.addingTimeInterval(-10 * Self.minute)
         let scheduleStart = makeManagerWithReleasedBolus(1.0, since: bolusStart, at: t0)
         deliverFirstStatus(bolus: (completed: true, delivered: 1.0), scheduleStart: scheduleStart)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completionNotSeen)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completionNotSeen)
 
         let later = Self.firstStatusRecord + 1
         link.notify(Self.status(storage: later))
@@ -811,7 +811,7 @@ final class ManagerUpgradeScenarioTests: MedtrumManagerTestCase {
         settle()
         let running = try XCTUnwrap(pumpManager.state.bolusDose)
         XCTAssertEqual(running.confirmation, .uncertain)
-        let sentAt = try XCTUnwrap(running.snapshot.sentAt)
+        let sentAt = try XCTUnwrap(running.sentAt)
 
         advanceClock(by: 30)
         link.notify(Self.status(bolus: (completed: true, delivered: units), storage: record))

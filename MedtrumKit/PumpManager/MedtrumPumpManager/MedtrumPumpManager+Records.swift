@@ -52,16 +52,15 @@ public extension MedtrumPumpManager {
     /// the bolus the released driver had in flight, which ran before it (`releasedBolusRecordBounds`)
     internal static let lostAnswerBolusRecordLead: TimeInterval = 5
 
-    internal static func isReleasedDriversBolus(_ dose: UnfinalizedDose, _ snapshot: UnfinalizedDose.State? = nil) -> Bool {
-        dose.type == .bolus && (snapshot ?? dose.snapshot).sequenceAtSend == nil
+    internal static func isReleasedDriversBolus(_ dose: UnfinalizedDose) -> Bool {
+        dose.type == .bolus && dose.sequenceAtSend == nil
     }
 
     private func recordStart(_ start: Date, mayBeOf dose: UnfinalizedDose, nearItsCommand: Bool) -> Bool {
-        let snapshot = dose.snapshot
-        if Self.isReleasedDriversBolus(dose, snapshot) {
-            return !nearItsCommand && !Self.isBacklogBolus(snapshot)
+        if Self.isReleasedDriversBolus(dose) {
+            return !nearItsCommand && !Self.isBacklogBolus(dose)
         }
-        guard let sentAt = snapshot.sentAt else {
+        guard let sentAt = dose.sentAt else {
             return !nearItsCommand
         }
         let offset = start.timeIntervalSince(sentAt.addingTimeInterval(state.patchClockSkew))
@@ -80,12 +79,11 @@ public extension MedtrumPumpManager {
                 let waiting = state.awaitingRecord.filter { $0.type == .bolus && !$0.isFinalized }
                 let claimed = state.answeredBolusRecords.contains(response.sequence)
                 let couldBeOf = { (dose: UnfinalizedDose, nearItsCommand: Bool) -> Bool in
-                    let snapshot = dose.snapshot
-                    guard !claimed, snapshot.recordSequence == nil, snapshot.sentAt != nil, self.isNumberedOnThisPatch(snapshot)
+                    guard !claimed, dose.recordSequence == nil, dose.sentAt != nil, self.isNumberedOnThisPatch(dose)
                     else {
                         return false
                     }
-                    return response.sequence > snapshot.sequenceAtSend ?? 0 &&
+                    return response.sequence > dose.sequenceAtSend ?? 0 &&
                         RecordSyncer.steps(record.normalAmount) == RecordSyncer.steps(dose.value) &&
                         self.recordStart(record.startTime, mayBeOf: dose, nearItsCommand: nearItsCommand)
                 }
@@ -95,9 +93,9 @@ public extension MedtrumPumpManager {
 
                 let dose: UnfinalizedDose
                 if let numbered = waiting.first(where: {
-                    $0.recordSequence == response.sequence && isNumberedOnThisPatch($0.snapshot)
+                    $0.recordSequence == response.sequence && isNumberedOnThisPatch($0)
                 }) {
-                    let answeredStart = numbered.snapshot.pumpStartTime
+                    let answeredStart = numbered.pumpStartTime
                     let startDiffers = answeredStart.map {
                         abs(record.startTime.timeIntervalSince($0)) > RecordSyncer.bolusStartTolerance
                     } ?? false
@@ -122,7 +120,7 @@ public extension MedtrumPumpManager {
                     }
                     return "answered bolus finalized already"
                 } else if let shifted = waiting.first(where: {
-                    isNumberedOnThisPatch($0.snapshot) && isRecordPastItsTakenNumber(record, response.sequence, of: $0)
+                    isNumberedOnThisPatch($0) && isRecordPastItsTakenNumber(record, response.sequence, of: $0)
                 }) {
                     if let other = waiting.first(where: { $0 !== shifted && couldBeOf($0, true) }) {
                         log.warning(
@@ -150,7 +148,7 @@ public extension MedtrumPumpManager {
                     )
                     var possiblyOurs = false
                     for dose in bolusesWithoutTheirAnsweredRecord where couldBeOf(dose, false) {
-                        if dose.snapshot.confirmation == .uncertain {
+                        if dose.confirmation == .uncertain {
                             dose.notePossibleRecord(response.sequence)
                         }
                         possiblyOurs = true
@@ -161,11 +159,10 @@ public extension MedtrumPumpManager {
 
                 state.possibleBolusRecords.removeAll { $0.sequence == response.sequence }
 
-                let matched = dose.snapshot
                 log.info(
                     "Record \(response.sequence) finalizes the bolus of \(dose.startDate) " +
-                        "(\(matched.finishReason?.rawValue ?? "-")): delivered \(record.normalDelivered) U of \(dose.value) U, " +
-                        "last reported \(matched.deliveredUnits) U"
+                        "(\(dose.finishReason?.rawValue ?? "-")): delivered \(record.normalDelivered) U of \(dose.value) U, " +
+                        "last reported \(dose.deliveredUnits) U"
                 )
 
                 emitFinal(dose, deliveredUnits: record.normalDelivered)
@@ -259,12 +256,11 @@ public extension MedtrumPumpManager {
             return nil
         }
 
-        let snapshot = dose.snapshot
         if read.sequence > sessionStart {
-            guard !Self.isBacklogBolus(snapshot) else {
+            guard !Self.isBacklogBolus(dose) else {
                 return nil
             }
-            guard releasedBolusRecordBounds(units: dose.value, sentAt: snapshot.sentAt ?? dose.startDate).contains(read.startTime)
+            guard releasedBolusRecordBounds(units: dose.value, sentAt: dose.sentAt ?? dose.startDate).contains(read.startTime)
             else {
                 log.info(
                     "Record \(read.sequence), past the session start #\(sessionStart) and of its amount, starts too far from " +
@@ -277,9 +273,8 @@ public extension MedtrumPumpManager {
                 other !== dose && other.type == .bolus && !other.isFinalized
             }
             if let later = othersWaiting.first(where: { other in
-                let snapshot = other.snapshot
-                guard snapshot.recordSequence == nil, !Self.isReleasedDriversBolus(other, snapshot),
-                      let sentAt = snapshot.sentAt
+                guard other.recordSequence == nil, !Self.isReleasedDriversBolus(other),
+                      let sentAt = other.sentAt
                 else {
                     return false
                 }
@@ -306,8 +301,8 @@ public extension MedtrumPumpManager {
             return "finalized bolus \(dose.startDate)"
         }
 
-        guard Self.isBacklogBolus(snapshot),
-              releasedBolusBacklogRecordWindow(of: dose, snapshot).contains(read.startTime),
+        guard Self.isBacklogBolus(dose),
+              releasedBolusBacklogRecordWindow(of: dose).contains(read.startTime),
               read.sequence >= state.releasedBolusBacklogRecord?.sequence ?? read.sequence
         else {
             return nil
@@ -334,30 +329,29 @@ public extension MedtrumPumpManager {
             UnfinalizedDose.deliveryDeadline(of: units, sentAt: sentAt).addingTimeInterval(skew)
     }
 
-    private static func isBacklogBolus(_ snapshot: UnfinalizedDose.State) -> Bool {
-        snapshot.finishReason == .completionNotSeen && snapshot.lastProgressAt == nil
+    private static func isBacklogBolus(_ dose: UnfinalizedDose) -> Bool {
+        dose.finishReason == .completionNotSeen && dose.lastProgressAt == nil
     }
 
-    private func releasedBolusBacklogRecordWindow(of dose: UnfinalizedDose, _ snapshot: UnfinalizedDose.State) -> ClosedRange<Date> {
+    private func releasedBolusBacklogRecordWindow(of dose: UnfinalizedDose) -> ClosedRange<Date> {
         let skew = state.patchClockSkew
-        let answeredAt = (snapshot.sentAt ?? dose.startDate).addingTimeInterval(skew)
+        let answeredAt = (dose.sentAt ?? dose.startDate).addingTimeInterval(skew)
         return answeredAt.addingTimeInterval(-Self.releasedBolusBacklogRecordLead) ...
-            dose.deliveryDeadline(of: snapshot).addingTimeInterval(skew)
+            dose.deliveryDeadline.addingTimeInterval(skew)
     }
 
     private func mayTakeReleasedBolusBacklogRecord(of dose: UnfinalizedDose, readThrough: Int) -> Bool {
-        isCaughtUp(after: dose.deliveryDeadline(of: dose.snapshot), readThrough: readThrough)
+        isCaughtUp(after: dose.deliveryDeadline, readThrough: readThrough)
     }
 
     private func takeReleasedBolusRecord(_ record: PossibleBolusRecord, for dose: UnfinalizedDose) {
         noteAnsweredBolusRecord(record.sequence)
         state.possibleBolusRecords.removeAll { $0.sequence == record.sequence }
 
-        let matched = dose.snapshot
         log.info(
             "Record \(record.sequence) finalizes the bolus of \(dose.startDate) the released driver had in flight " +
-                "(\(matched.finishReason?.rawValue ?? "-")): delivered \(record.delivered) U of \(dose.value) U, last " +
-                "reported \(matched.deliveredUnits) U"
+                "(\(dose.finishReason?.rawValue ?? "-")): delivered \(record.delivered) U of \(dose.value) U, last " +
+                "reported \(dose.deliveredUnits) U"
         )
         emitFinal(dose, deliveredUnits: record.delivered)
     }
@@ -460,14 +454,12 @@ public extension MedtrumPumpManager {
             return nil
         }
         let couldBe = { (possible: PossibleBolusRecord, dose: UnfinalizedDose) -> Bool in
-            let snapshot = dose.snapshot
-            return dose.type == .bolus && snapshot.recordSequence == nil && self.isNumberedOnThisPatch(snapshot) &&
-                possible.sequence > snapshot.sequenceAtSend ?? 0 &&
+            return dose.type == .bolus && dose.recordSequence == nil && self.isNumberedOnThisPatch(dose) &&
+                possible.sequence > dose.sequenceAtSend ?? 0 &&
                 RecordSyncer.steps(possible.amount) == RecordSyncer.steps(dose.value) &&
                 self.recordStart(possible.startTime, mayBeOf: dose, nearItsCommand: false)
         }
 
-        let final = dose.snapshot
         var taken: PossibleBolusRecord?
         var kept: [PossibleBolusRecord] = []
         for possible in state.possibleBolusRecords {
@@ -477,7 +469,7 @@ public extension MedtrumPumpManager {
                     "Record \(possible.sequence), possibly that of the bolus of \(dose.startDate) whose answer was lost, " +
                         "final from our estimate: taken for its record"
                 )
-                compare(final.finalDeliveredUnits ?? dose.value, withItsRecord: possible.delivered, from: possible.startTime, possible.sequence)
+                compare(dose.finalDeliveredUnits ?? dose.value, withItsRecord: possible.delivered, from: possible.startTime, possible.sequence)
             } else if bolusesWithoutTheirAnsweredRecord.contains(where: { $0 !== dose && couldBe(possible, $0) }) {
                 kept.append(possible)
             } else {
@@ -520,9 +512,8 @@ public extension MedtrumPumpManager {
     }
 
     private func isRecordPastItsTakenNumber(_ record: BolusRecord, _ sequence: Int, of dose: UnfinalizedDose) -> Bool {
-        let snapshot = dose.snapshot
-        guard snapshot.answeredRecordTaken, let answered = snapshot.recordSequence, sequence > answered,
-              let answeredStart = snapshot.pumpStartTime
+        guard dose.answeredRecordTaken, let answered = dose.recordSequence, sequence > answered,
+              let answeredStart = dose.pumpStartTime
         else {
             return false
         }

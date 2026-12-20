@@ -1129,7 +1129,7 @@ final class ManagerBolusScenarioTests: MedtrumManagerTestCase {
         XCTAssertTrue(finals(of: started).isEmpty)
 
         try restart(from: delegate.savedState)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.answeredRecordTaken, true, "saved with it")
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.answeredRecordTaken, true, "saved with it")
         link.script(
             CommandType.GET_RECORD,
             PatchBytes.bolusRecord(sequence: 124, patchId: 236, start: Date.fromMedtrumSeconds(0x17A8_8697), amount: 2.0, delivered: 1.95)
@@ -1155,7 +1155,7 @@ final class ManagerBolusScenarioTests: MedtrumManagerTestCase {
         XCTAssertEqual(pumpManager.state.syncedSequenceNumber, 124, line: line)
         XCTAssertEqual(pumpManager.recordStore.records.first { $0.id == 124 }?.outcome, "unmatched", line: line)
         XCTAssertTrue(finals(of: started).isEmpty, line: line)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.answeredRecordTaken, true, line: line)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.answeredRecordTaken, true, line: line)
     }
 
     func testRecordOfAnAnsweredBolusReadAgainAfterARestartIsNotTakenForAnUnansweredOne() throws {

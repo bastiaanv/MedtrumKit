@@ -146,7 +146,7 @@ extension ManagerBolusScenarioTests {
         settle()
 
         XCTAssertEqual(link.writtenCommands, [CommandType.SET_BOLUS])
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .completed)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .completed)
         XCTAssertEqual(pumpManager.state.bolusState, .noBolus)
     }
 
@@ -168,7 +168,7 @@ extension ManagerBolusScenarioTests {
         XCTAssertEqual(link.writtenCommands, [CommandType.SET_BOLUS, CommandType.CANCEL_BOLUS])
         XCTAssertNil(pumpManager.state.bolusDose)
         XCTAssertEqual(pumpManager.state.awaitingRecord.filter { $0.type == .bolus }.count, 1)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .cancelled)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .cancelled)
         XCTAssertEqual(pumpManager.state.bolusState, .noBolus)
         XCTAssertNil(pumpManager.state.cancelingBolusSince)
     }
@@ -182,7 +182,7 @@ extension ManagerBolusScenarioTests {
         }
         XCTAssertEqual(link.writtenCommands, [CommandType.SET_BOLUS, CommandType.CANCEL_BOLUS])
         XCTAssertNil(pumpManager.state.bolusDose)
-        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.snapshot.finishReason, .cancelled)
+        XCTAssertEqual(pumpManager.state.awaitingRecord.first?.finishReason, .cancelled)
     }
 
     func testCancelAskedWhileTheSetBolusIsOutWritesNothingOnceItFailed() {

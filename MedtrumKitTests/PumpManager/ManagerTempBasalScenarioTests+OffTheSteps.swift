@@ -86,7 +86,7 @@ extension ManagerTempBasalScenarioTests {
         ))
         settle()
 
-        XCTAssertEqual(pumpManager.state.basalDose.snapshot.statusDelivery ?? 0, 0.05, accuracy: 0.001, "its delivery so far noted")
+        XCTAssertEqual(pumpManager.state.basalDose.statusDelivery ?? 0, 0.05, accuracy: 0.001, "its delivery so far noted")
         XCTAssertEqual(uncertainDeliveryErrors, 0)
         XCTAssertTrue(uncertain.isEmpty, "the segment is ours")
     }
@@ -108,7 +108,7 @@ extension ManagerTempBasalScenarioTests {
         ))
         settle()
 
-        XCTAssertEqual(pumpManager.state.basalDose.snapshot.statusDelivery ?? 0, 0.05, accuracy: 0.001, "its delivery so far noted")
+        XCTAssertEqual(pumpManager.state.basalDose.statusDelivery ?? 0, 0.05, accuracy: 0.001, "its delivery so far noted")
         XCTAssertEqual(pumpManager.state.basalDose.value, 0.23, "not floored again")
         XCTAssertEqual(uncertainDeliveryErrors, 0)
         XCTAssertTrue(uncertain.isEmpty, "the segment is ours")

@@ -3,22 +3,21 @@ import LoopKit
 public extension MedtrumPumpManager {
     internal func keepPartOfRunningTempBasal(_ record: BasalRecord, response: GetRecordResponse) -> String? {
         let dose = state.basalDose
-        let running = dose.snapshot
         let tolerance = RecordSyncer.tempBasalStartTolerance
-        guard dose.type == .tempBasal, !running.isFinished, !running.recordMatchDisabled,
-              let pumpStartTime = running.pumpStartTime,
+        guard dose.type == .tempBasal, !dose.isFinished, !dose.recordMatchDisabled,
+              let pumpStartTime = dose.pumpStartTime,
               RecordSyncer.isSamePatch(response.patchId, state.patchId.toUInt64()),
               RecordSyncer.steps(record.rate) == RecordSyncer.steps(dose.value)
         else {
             return nil
         }
 
-        if running.recordedParts.contains(where: { $0.sequence == response.sequence }) {
+        if dose.recordedParts.contains(where: { $0.sequence == response.sequence }) {
             log.info("Record \(response.sequence) is a part of the running temp basal of \(dose.startDate), kept already")
             return "part of running temp basal \(dose.startDate)"
         }
 
-        let partStart = running.recordedParts.last?.end ?? pumpStartTime
+        let partStart = dose.recordedParts.last?.end ?? pumpStartTime
         guard abs(record.startTime.timeIntervalSince(partStart)) <= tolerance, record.endTime > record.startTime else {
             return nil
         }
@@ -236,9 +235,8 @@ public extension MedtrumPumpManager {
             }
             let checkedAt = now()
             let waiting = state.awaitingRecord.filter { dose in
-                let ended = dose.snapshot
-                guard dose.type == .tempBasal, !ended.isFinalized, !ended.endedOpen,
-                      ended.endReadLastRecord != nil || ended.endReadAwaitsRecord, let finishedAt = ended.finishedAt
+                guard dose.type == .tempBasal, !dose.isFinalized, !dose.endedOpen,
+                      dose.endReadLastRecord != nil || dose.endReadAwaitsRecord, let finishedAt = dose.finishedAt
                 else {
                     return false
                 }
@@ -248,16 +246,16 @@ public extension MedtrumPumpManager {
                 }
                 return RecordSyncer.fallbackRule(since: finishedAt, caughtUp: isCaughtUp(after: finishedAt), now: checkedAt) == nil
             }
-            guard let dose = waiting.max(by: { $0.startDate < $1.startDate }), let finishedAt = dose.snapshot.finishedAt else {
+            guard let dose = waiting.max(by: { $0.startDate < $1.startDate }), let finishedAt = dose.finishedAt else {
                 return
             }
-            let lastRecord = dose.snapshot.endReadLastRecord
+            let lastRecord = dose.endReadLastRecord
 
             let ending = TempBasalEnd(
                 dose: dose,
-                patchEnd: dose.snapshot.endReadPatchEnd,
+                patchEnd: dose.endReadPatchEnd,
                 lastRecord: lastRecord,
-                awaitsRecord: dose.snapshot.endReadAwaitsRecord
+                awaitsRecord: dose.endReadAwaitsRecord
             )
             ending.then = state.heldBasalDoses.filter { $0.heldAt >= finishedAt && $0.dose.startDate >= dose.startDate }
                 .map(\.dose).compactMap(Self.heldEvent(of:))
@@ -510,7 +508,7 @@ public extension MedtrumPumpManager {
             return nil
         }
         let unconfirmed = doseReportLock.withLock { () -> Int? in
-            guard let pending = state.unconfirmedTempBasal, pending.snapshot.endRecord == nil else {
+            guard let pending = state.unconfirmedTempBasal, pending.endRecord == nil else {
                 return nil
             }
             return state.currentSequenceNumber
@@ -524,11 +522,11 @@ public extension MedtrumPumpManager {
         in records: [GetRecordResponse],
         before next: Date?
     ) -> Date? {
-        guard parts.duration >= Self.shortestComputedDuration, !dose.snapshot.firstSegmentUncertain else {
+        guard parts.duration >= Self.shortestComputedDuration, !dose.firstSegmentUncertain else {
             return nil
         }
         let recorded = dose.startDate.addingTimeInterval(parts.duration)
-        let observed = dose.tempBasalEnd(of: dose.snapshot)
+        let observed = dose.tempBasalEnd()
         if recorded.timeIntervalSince(observed) > Self.patchEndTolerance {
             let end = next.map { min(recorded, $0) } ?? recorded
             log.warning(
@@ -586,19 +584,18 @@ public extension MedtrumPumpManager {
         logging: Bool = true
     ) -> (delivered: Double, duration: TimeInterval, sequences: [Int], end: Date)? {
         let tolerance = RecordSyncer.tempBasalStartTolerance
-        let snapshot = dose.snapshot
         let log = logging ? self.log : nil
-        guard !snapshot.recordMatchDisabled, let pumpStartTime = snapshot.pumpStartTime else {
+        guard !dose.recordMatchDisabled, let pumpStartTime = dose.pumpStartTime else {
             log?.info(
                 "The temp basal of \(dose.startDate) is not taken from its records: " +
-                    (snapshot.recordMatchDisabled ? "they do not start where its patch start says" : "no patch start")
+                    (dose.recordMatchDisabled ? "they do not start where its patch start says" : "no patch start")
             )
             return nil
         }
 
         let patchId = state.patchId.toUInt64()
         var parts: [UnfinalizedDose.RecordedPart] = []
-        for kept in snapshot.recordedParts {
+        for kept in dose.recordedParts {
             let partStart = parts.last?.end ?? pumpStartTime
             guard RecordSyncer.isSamePatch(kept.patchId, patchId), abs(kept.start.timeIntervalSince(partStart)) <= tolerance else {
                 log?.warning(
@@ -665,30 +662,29 @@ public extension MedtrumPumpManager {
     }
 
     @discardableResult internal func estimateFinal(_ dose: UnfinalizedDose, because reason: String) -> NewPumpEvent? {
-        let snapshot = dose.snapshot
-        guard !snapshot.isFinalized else {
+        guard !dose.isFinalized else {
             return nil
         }
 
         let skew = state.patchClockSkew
-        let start = snapshot.pumpStartTime ?? dose.startDate.addingTimeInterval(skew)
-        let end = dose.tempBasalEnd(of: snapshot).addingTimeInterval(skew)
+        let start = dose.pumpStartTime ?? dose.startDate.addingTimeInterval(skew)
+        let end = dose.tempBasalEnd().addingTimeInterval(skew)
         let utcOffset = state.patchUTCOffset ?? TimeInterval(TimeZone.current.secondsFromGMT())
         let restarted = Self.crossesPatchMidnight(from: start, to: end, utcOffset: utcOffset)
         var until: Date?
-        if snapshot.endedOpen, !snapshot.firstSegmentUncertain, let patchEnd = snapshot.patchEndTime,
-           let pumpStartTime = snapshot.pumpStartTime
+        if dose.endedOpen, !dose.firstSegmentUncertain, let patchEnd = dose.patchEndTime,
+           let pumpStartTime = dose.pumpStartTime
         {
             until = dose.startDate.addingTimeInterval(max(0, patchEnd.timeIntervalSince(pumpStartTime)))
         }
-        let estimate = dose.tempBasalEstimate(of: snapshot, restarted: restarted, until: until)
+        let estimate = dose.tempBasalEstimate(restarted: restarted, until: until)
 
         guard let event = finalize(dose, deliveredUnits: estimate.units, .byEstimate) else {
             return nil
         }
 
         log.warning(
-            "Finalized the temp basal of \(dose.startDate) (\(snapshot.finishReason?.rawValue ?? "-")) without its records, " +
+            "Finalized the temp basal of \(dose.startDate) (\(dose.finishReason?.rawValue ?? "-")) without its records, " +
                 "\(reason): \(estimate.units) U by our estimate, from its \(estimate.source.rawValue)" +
                 (restarted ? " - it ran across patch-local midnight" : "")
         )

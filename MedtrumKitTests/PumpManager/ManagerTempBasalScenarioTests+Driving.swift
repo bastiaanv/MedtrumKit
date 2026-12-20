@@ -224,7 +224,7 @@ extension ManagerTempBasalScenarioTests {
         let pending = pumpManager.state.unconfirmedTempBasal
         XCTAssertNotNil(pending)
         XCTAssertEqual(pending?.value, 0)
-        XCTAssertEqual(pending?.snapshot.priorSegmentStart, Self.patchTime(399_933_336))
+        XCTAssertEqual(pending?.priorSegmentStart, Self.patchTime(399_933_336))
         XCTAssertTrue(pumpManager.status.deliveryIsUncertain)
         XCTAssertEqual(pumpManager.state.basalState, .tempBasal, "the next temp basal cancels first")
         return sentAt
@@ -277,7 +277,7 @@ extension ManagerTempBasalScenarioTests {
         let shownFrom = Self.patchTime(399_933_337 + 600)
         link.notify(notification(shownFrom))
         settle()
-        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart, shownFrom, file: file, line: line)
+        XCTAssertEqual(pumpManager.state.unconfirmedTempBasal?.laterSegmentStart, shownFrom, file: file, line: line)
 
         advanceClock(by: 24 * Self.minute)
         confirmRecordSequence()
@@ -319,7 +319,7 @@ extension ManagerTempBasalScenarioTests {
         ))
         settle()
         XCTAssertNil(
-            pumpManager.state.unconfirmedTempBasal?.snapshot.laterSegmentStart,
+            pumpManager.state.unconfirmedTempBasal?.laterSegmentStart,
             "a segment begun before the command is not a later one"
         )
         return patchSentAt

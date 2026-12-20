@@ -502,15 +502,15 @@ public class MedtrumPumpState: RawRepresentable {
     }
 
     func settleOrphanedUncertainDeliveries(at now: Date) {
-        let doses = trackedDoses.map { (key: UncertainDelivery.DoseKey($0), final: $0.snapshot) }
+        let doses = trackedDoses.map { (key: UncertainDelivery.DoseKey($0), dose: $0) }
         mutateUncertainDeliveries { deliveries in
             for index in deliveries.indices where !deliveries[index].isSettled {
                 let dose = doses.first { deliveries[index].isOf($0.key) }
-                if let dose, !dose.final.isFinalized {
+                if let dose, !dose.dose.isFinalized {
                     continue
                 }
                 deliveries[index].outcome = dose == nil ? .untracked : .final
-                deliveries[index].delivered = dose?.final.finalDeliveredUnits
+                deliveries[index].delivered = dose?.dose.finalDeliveredUnits
                 deliveries[index].settledAt = now
             }
         }
@@ -526,19 +526,17 @@ public class MedtrumPumpState: RawRepresentable {
             guard let dose = trackedDoses.first(where: delivery.isOf) else {
                 return .countedInFull
             }
-            let ended = dose.snapshot
-            guard ended.isFinished, !dose.countsInFull(ended) else {
+            guard dose.isFinished, !dose.countsInFull else {
                 return .countedInFull
             }
-            return .countedAs(ended.deliveredUnits)
+            return .countedAs(dose.deliveredUnits)
         case .tempBasal:
             return unconfirmedTempBasal.map(delivery.isOf) == true ? .notReported : .awaitingRecord
         case .tempBasalCancel:
-            let running = basalDose.snapshot
-            guard delivery.isOf(basalDose), !running.isFinished else {
+            guard delivery.isOf(basalDose), !basalDose.isFinished else {
                 return .awaitingRecord
             }
-            return running.stopUnansweredAt != nil ? .countedRunning : .stillRunning
+            return basalDose.stopUnansweredAt != nil ? .countedRunning : .stillRunning
         }
     }
 
@@ -551,7 +549,7 @@ public class MedtrumPumpState: RawRepresentable {
     }
 
     public var deliveryIsUncertain: Bool {
-        if let bolus = bolusDose?.snapshot, bolus.confirmation == .uncertain, !bolus.isFinished {
+        if let bolus = bolusDose, bolus.confirmation == .uncertain, !bolus.isFinished {
             return true
         }
 
@@ -560,8 +558,7 @@ public class MedtrumPumpState: RawRepresentable {
         }
 
         let basal = basalDose
-        let running = basal.snapshot
-        return basal.type == .tempBasal && running.stopUnansweredAt != nil && !running.isFinished &&
+        return basal.type == .tempBasal && basal.stopUnansweredAt != nil && !basal.isFinished &&
             Date.now < basal.estimatedEndDate
     }
 
@@ -639,11 +636,10 @@ public class MedtrumPumpState: RawRepresentable {
             return .suspended(basalDose.startDate)
         case .tempBasal:
             let dose = basalDose
-            let tempBasal = dose.snapshot
-            guard !tempBasal.isFinished else {
-                return .active(dose.tempBasalEnd(of: tempBasal))
+            guard !dose.isFinished else {
+                return .active(dose.tempBasalEnd())
             }
-            return .tempBasal(dose.doseEntry(of: tempBasal, isMutable: true))
+            return .tempBasal(dose.toDoseEntry(isMutable: true))
         }
     }
 
